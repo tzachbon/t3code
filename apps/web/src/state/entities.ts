@@ -801,6 +801,10 @@ export function useChildThreadFamily(ref: ScopedThreadRef): ReadonlyArray<Enviro
   return useAtomValue(childThreadFamilyAtomFamily(threadKey(ref)));
 }
 
+export function readChildThreadFamily(ref: ScopedThreadRef): ReadonlyArray<EnvironmentThreadShell> {
+  return appAtomRegistry.get(childThreadFamilyAtomFamily(threadKey(ref)));
+}
+
 const EMPTY_NODE_ID_SET: ReadonlySet<NodeId> = new Set();
 const EMPTY_NODE_ID_SET_ATOM = Atom.make(EMPTY_NODE_ID_SET);
 

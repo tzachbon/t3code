@@ -168,7 +168,7 @@ import {
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
-  childThreadFamilyAtomFamily,
+  readChildThreadFamily,
   readThreadShell,
   useAllEnvironmentProjectSnapshotsReady,
   useDelegatedUnderParent,
@@ -3495,10 +3495,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           thread.environmentId,
           messages,
         );
-        const openSideChats = openSideChatsUnder(
-          thread.id,
-          appAtomRegistry.get(childThreadFamilyAtomFamily(threadKey)),
-        );
+        const openSideChats = openSideChatsUnder(thread.id, readChildThreadFamily(threadRef));
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
         const clicked = await settlePromise(() =>

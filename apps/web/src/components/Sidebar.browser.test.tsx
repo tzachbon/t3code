@@ -50,8 +50,8 @@ import {
   useQuietThreadShells,
   useServerConfigEnvironmentIds,
 } from "../state/entities";
-import * as entities from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
+import { environmentThreadShells } from "../state/threads";
 import { useEnvironmentIdentities } from "../state/environments";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
@@ -2011,11 +2011,18 @@ describe("sidebar side chats", () => {
     vi.mocked(useOrchestrationCommand).mockReturnValue(run);
     vi.mocked(useThreadRouteTarget).mockReturnValue(null);
     vi.mocked(useChildThreadFamily).mockReturnValue(family);
-    const familyAtom = vi
-      .spyOn(entities, "childThreadFamilyAtomFamily")
-      .mockReturnValue(Atom.make<ReadonlyArray<EnvironmentThreadShell>>(family));
+    // The real read, so the menu opens only if it looks the family up the way the app does.
+    const threadsAtom = vi
+      .spyOn(environmentThreadShells, "environmentThreadsAtom")
+      .mockReturnValue(Atom.make([lead, ...family].map((shell) => shell.source)));
+    const shellAtom = vi
+      .spyOn(environmentThreadShells, "quietThreadShellAtom")
+      .mockImplementation((ref) =>
+        Atom.make(family.find((shell) => shell.id === ref?.threadId) ?? null),
+      );
     stack.defer(() => {
-      familyAtom.mockRestore();
+      threadsAtom.mockRestore();
+      shellAtom.mockRestore();
       vi.mocked(useServerConfigEnvironmentIds).mockReset();
       vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
       vi.mocked(useOrchestrationCommand).mockReset();
