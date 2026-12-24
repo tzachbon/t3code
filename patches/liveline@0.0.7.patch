@@ -1,0 +1,230 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 4709730f1d6608dee4ffb3a386d1732f776c5f5c..202fcafd42e293dd3888ed9288ebee1cc0d6d8db 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -1643,7 +1643,7 @@ function drawMultiFrame(ctx, layout, opts) {
+     );
+     ctx.restore();
+     if (pts && pts.length > 0) {
+-      allPts.push({ pts, palette: s.palette, label: s.label, alpha: seriesAlpha });
++      allPts.push({ id: s.id, pts, palette: s.palette, label: s.label, alpha: seriesAlpha });
+     }
+   }
+   {
+@@ -1655,7 +1655,13 @@ function drawMultiFrame(ctx, layout, opts) {
+       ctx.restore();
+     }
+   }
+-  if (reveal > 0.3 && allPts.length > 0) {
++  if (opts.onSeriesEndpoints) {
++    const dotAlpha = reveal > 0.3 ? (reveal - 0.3) / 0.7 : 0;
++    opts.onSeriesEndpoints(allPts.map((entry) => {
++      const lastPt = entry.pts[entry.pts.length - 1];
++      return { id: entry.id, x: lastPt[0], y: lastPt[1], alpha: dotAlpha * entry.alpha };
++    }));
++  } else if (reveal > 0.3 && allPts.length > 0) {
+     const dotAlpha = (reveal - 0.3) / 0.7;
+     const showPulse = opts.showPulse && reveal > 0.6 && opts.pauseProgress < 0.5;
+     for (const entry of allPts) {
+@@ -3181,7 +3187,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+             if (range.min < globalMin) globalMin = range.min;
+             if (range.max > globalMax) globalMax = range.max;
+           }
+-          seriesEntries.push({ visible, smoothValue: sv, palette: s.palette, label: s.label, alpha });
++          seriesEntries.push({ id: s.id, visible, smoothValue: sv, palette: s.palette, label: s.label, alpha });
+         }
+       }
+       if (seriesEntries.length === 0) {
+@@ -3285,6 +3291,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+         hoverTime: drawHoverTime,
+         hoverEntries,
+         scrubAmount: scrubAmountRef.current,
++        onSeriesEndpoints: cfg.onSeriesEndpoints,
+         windowSecs,
+         formatValue: cfg.formatValue,
+         formatTime: cfg.formatTime,
+@@ -3558,6 +3565,8 @@ function Liveline({
+   lineValue,
+   onModeChange,
+   onSeriesToggle,
++  onSeriesEndpoints,
++  seriesToggle = true,
+   seriesToggleCompact = false,
+   lineWidth,
+   className,
+@@ -3582,7 +3591,7 @@ function Liveline({
+   }, [color, theme, lineWidth]);
+   const isDark = theme === "dark";
+   const isMultiSeries = seriesProp != null && seriesProp.length > 0;
+-  const showSeriesToggle = (lastSeriesPropRef.current?.length ?? 0) > 1;
++  const showSeriesToggle = seriesToggle && (lastSeriesPropRef.current?.length ?? 0) > 1;
+   const seriesPalettes = (0, import_react2.useMemo)(() => {
+     if (!seriesProp || seriesProp.length === 0) return null;
+     return resolveSeriesPalettes(seriesProp, theme);
+@@ -3672,6 +3681,7 @@ function Liveline({
+     formatTime,
+     padding: pad,
+     onHover,
++    onSeriesEndpoints,
+     showPulse: pulse,
+     scrub,
+     exaggerate,
+diff --git a/dist/index.d.cts b/dist/index.d.cts
+index 414c4e61bac1017c49bbaedbd1691bcd9cdd667c..2d94afcb7cf25b51246a9efc4178a7199b5810c4 100644
+--- a/dist/index.d.cts
++++ b/dist/index.d.cts
+@@ -46,6 +46,13 @@ interface LivelineSeries {
+     color: string;
+     label?: string;
+ }
++/** Where a series' line ends on the canvas, in CSS pixels. */
++interface SeriesEndpoint {
++    id: string;
++    x: number;
++    y: number;
++    alpha: number;
++}
+ interface LivelineProps {
+     data: LivelinePoint[];
+     value: number;
+@@ -91,6 +98,10 @@ interface LivelineProps {
+     lineValue?: number;
+     onModeChange?: (mode: 'line' | 'candle') => void;
+     onSeriesToggle?: (id: string, visible: boolean) => void;
++    /** Called every frame with each series' line end; the built-in end dots are skipped so the caller can draw its own markers. */
++    onSeriesEndpoints?: (endpoints: SeriesEndpoint[]) => void;
++    /** Show the series toggle chips when there are several series (default true). */
++    seriesToggle?: boolean;
+     seriesToggleCompact?: boolean;
+     className?: string;
+     style?: CSSProperties;
+@@ -103,7 +114,7 @@ interface CandlePoint {
+     close: number;
+ }
+ 
+-declare function Liveline({ data, value, series: seriesProp, theme, color, window: windowSecs, grid, badge, momentum, fill, scrub, loading, paused, emptyText, exaggerate, degen: degenProp, badgeTail, badgeVariant, showValue, valueMomentumColor, windows, onWindowChange, windowStyle, tooltipY, tooltipOutline, orderbook, referenceLine, formatValue, formatTime, lerpSpeed, padding: paddingOverride, onHover, cursor, pulse, mode, candles, candleWidth, liveCandle, lineMode, lineData, lineValue, onModeChange, onSeriesToggle, seriesToggleCompact, lineWidth, className, style, }: LivelineProps): react_jsx_runtime.JSX.Element;
++declare function Liveline({ data, value, series: seriesProp, theme, color, window: windowSecs, grid, badge, momentum, fill, scrub, loading, paused, emptyText, exaggerate, degen: degenProp, badgeTail, badgeVariant, showValue, valueMomentumColor, windows, onWindowChange, windowStyle, tooltipY, tooltipOutline, orderbook, referenceLine, formatValue, formatTime, lerpSpeed, padding: paddingOverride, onHover, cursor, pulse, mode, candles, candleWidth, liveCandle, lineMode, lineData, lineValue, onModeChange, onSeriesToggle, onSeriesEndpoints, seriesToggle, seriesToggleCompact, lineWidth, className, style, }: LivelineProps): react_jsx_runtime.JSX.Element;
+ 
+ interface LivelineTransitionProps {
+     /** Key of the active child to display. Must match a child's `key` prop. */
+@@ -129,4 +140,4 @@ interface LivelineTransitionProps {
+  */
+ declare function LivelineTransition({ active, children, duration, className, style, }: LivelineTransitionProps): react_jsx_runtime.JSX.Element;
+ 
+-export { type BadgeVariant, type CandlePoint, type DegenOptions, type HoverPoint, Liveline, type LivelinePoint, type LivelineProps, type LivelineSeries, LivelineTransition, type LivelineTransitionProps, type Momentum, type OrderbookData, type Padding, type ReferenceLine, type ThemeMode, type WindowOption, type WindowStyle };
++export { type BadgeVariant, type CandlePoint, type DegenOptions, type HoverPoint, Liveline, type LivelinePoint, type LivelineProps, type LivelineSeries, LivelineTransition, type LivelineTransitionProps, type Momentum, type OrderbookData, type Padding, type ReferenceLine, type SeriesEndpoint, type ThemeMode, type WindowOption, type WindowStyle };
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 414c4e61bac1017c49bbaedbd1691bcd9cdd667c..2d94afcb7cf25b51246a9efc4178a7199b5810c4 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -46,6 +46,13 @@ interface LivelineSeries {
+     color: string;
+     label?: string;
+ }
++/** Where a series' line ends on the canvas, in CSS pixels. */
++interface SeriesEndpoint {
++    id: string;
++    x: number;
++    y: number;
++    alpha: number;
++}
+ interface LivelineProps {
+     data: LivelinePoint[];
+     value: number;
+@@ -91,6 +98,10 @@ interface LivelineProps {
+     lineValue?: number;
+     onModeChange?: (mode: 'line' | 'candle') => void;
+     onSeriesToggle?: (id: string, visible: boolean) => void;
++    /** Called every frame with each series' line end; the built-in end dots are skipped so the caller can draw its own markers. */
++    onSeriesEndpoints?: (endpoints: SeriesEndpoint[]) => void;
++    /** Show the series toggle chips when there are several series (default true). */
++    seriesToggle?: boolean;
+     seriesToggleCompact?: boolean;
+     className?: string;
+     style?: CSSProperties;
+@@ -103,7 +114,7 @@ interface CandlePoint {
+     close: number;
+ }
+ 
+-declare function Liveline({ data, value, series: seriesProp, theme, color, window: windowSecs, grid, badge, momentum, fill, scrub, loading, paused, emptyText, exaggerate, degen: degenProp, badgeTail, badgeVariant, showValue, valueMomentumColor, windows, onWindowChange, windowStyle, tooltipY, tooltipOutline, orderbook, referenceLine, formatValue, formatTime, lerpSpeed, padding: paddingOverride, onHover, cursor, pulse, mode, candles, candleWidth, liveCandle, lineMode, lineData, lineValue, onModeChange, onSeriesToggle, seriesToggleCompact, lineWidth, className, style, }: LivelineProps): react_jsx_runtime.JSX.Element;
++declare function Liveline({ data, value, series: seriesProp, theme, color, window: windowSecs, grid, badge, momentum, fill, scrub, loading, paused, emptyText, exaggerate, degen: degenProp, badgeTail, badgeVariant, showValue, valueMomentumColor, windows, onWindowChange, windowStyle, tooltipY, tooltipOutline, orderbook, referenceLine, formatValue, formatTime, lerpSpeed, padding: paddingOverride, onHover, cursor, pulse, mode, candles, candleWidth, liveCandle, lineMode, lineData, lineValue, onModeChange, onSeriesToggle, onSeriesEndpoints, seriesToggle, seriesToggleCompact, lineWidth, className, style, }: LivelineProps): react_jsx_runtime.JSX.Element;
+ 
+ interface LivelineTransitionProps {
+     /** Key of the active child to display. Must match a child's `key` prop. */
+@@ -129,4 +140,4 @@ interface LivelineTransitionProps {
+  */
+ declare function LivelineTransition({ active, children, duration, className, style, }: LivelineTransitionProps): react_jsx_runtime.JSX.Element;
+ 
+-export { type BadgeVariant, type CandlePoint, type DegenOptions, type HoverPoint, Liveline, type LivelinePoint, type LivelineProps, type LivelineSeries, LivelineTransition, type LivelineTransitionProps, type Momentum, type OrderbookData, type Padding, type ReferenceLine, type ThemeMode, type WindowOption, type WindowStyle };
++export { type BadgeVariant, type CandlePoint, type DegenOptions, type HoverPoint, Liveline, type LivelinePoint, type LivelineProps, type LivelineSeries, LivelineTransition, type LivelineTransitionProps, type Momentum, type OrderbookData, type Padding, type ReferenceLine, type SeriesEndpoint, type ThemeMode, type WindowOption, type WindowStyle };
+diff --git a/dist/index.js b/dist/index.js
+index fd0506272e9a54432a0882c3a389ee74302e4718..1f2b8c54532399a3a3518124d5b77b9f798bc2c7 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1616,7 +1616,7 @@ function drawMultiFrame(ctx, layout, opts) {
+     );
+     ctx.restore();
+     if (pts && pts.length > 0) {
+-      allPts.push({ pts, palette: s.palette, label: s.label, alpha: seriesAlpha });
++      allPts.push({ id: s.id, pts, palette: s.palette, label: s.label, alpha: seriesAlpha });
+     }
+   }
+   {
+@@ -1628,7 +1628,13 @@ function drawMultiFrame(ctx, layout, opts) {
+       ctx.restore();
+     }
+   }
+-  if (reveal > 0.3 && allPts.length > 0) {
++  if (opts.onSeriesEndpoints) {
++    const dotAlpha = reveal > 0.3 ? (reveal - 0.3) / 0.7 : 0;
++    opts.onSeriesEndpoints(allPts.map((entry) => {
++      const lastPt = entry.pts[entry.pts.length - 1];
++      return { id: entry.id, x: lastPt[0], y: lastPt[1], alpha: dotAlpha * entry.alpha };
++    }));
++  } else if (reveal > 0.3 && allPts.length > 0) {
+     const dotAlpha = (reveal - 0.3) / 0.7;
+     const showPulse = opts.showPulse && reveal > 0.6 && opts.pauseProgress < 0.5;
+     for (const entry of allPts) {
+@@ -3154,7 +3160,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+             if (range.min < globalMin) globalMin = range.min;
+             if (range.max > globalMax) globalMax = range.max;
+           }
+-          seriesEntries.push({ visible, smoothValue: sv, palette: s.palette, label: s.label, alpha });
++          seriesEntries.push({ id: s.id, visible, smoothValue: sv, palette: s.palette, label: s.label, alpha });
+         }
+       }
+       if (seriesEntries.length === 0) {
+@@ -3258,6 +3264,7 @@ function useLivelineEngine(canvasRef, containerRef, config) {
+         hoverTime: drawHoverTime,
+         hoverEntries,
+         scrubAmount: scrubAmountRef.current,
++        onSeriesEndpoints: cfg.onSeriesEndpoints,
+         windowSecs,
+         formatValue: cfg.formatValue,
+         formatTime: cfg.formatTime,
+@@ -3531,6 +3538,8 @@ function Liveline({
+   lineValue,
+   onModeChange,
+   onSeriesToggle,
++  onSeriesEndpoints,
++  seriesToggle = true,
+   seriesToggleCompact = false,
+   lineWidth,
+   className,
+@@ -3555,7 +3564,7 @@ function Liveline({
+   }, [color, theme, lineWidth]);
+   const isDark = theme === "dark";
+   const isMultiSeries = seriesProp != null && seriesProp.length > 0;
+-  const showSeriesToggle = (lastSeriesPropRef.current?.length ?? 0) > 1;
++  const showSeriesToggle = seriesToggle && (lastSeriesPropRef.current?.length ?? 0) > 1;
+   const seriesPalettes = useMemo(() => {
+     if (!seriesProp || seriesProp.length === 0) return null;
+     return resolveSeriesPalettes(seriesProp, theme);
+@@ -3645,6 +3654,7 @@ function Liveline({
+     formatTime,
+     padding: pad,
+     onHover,
++    onSeriesEndpoints,
+     showPulse: pulse,
+     scrub,
+     exaggerate,

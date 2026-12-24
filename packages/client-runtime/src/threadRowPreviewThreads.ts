@@ -41,6 +41,7 @@ interface PreviewSpec {
   /** Running subagents; a thread waiting on them reads as Waiting, as in the sidebar. */
   readonly subagents: number;
   readonly pinned?: boolean;
+  readonly tags?: ReadonlyArray<string>;
 }
 
 export interface PreviewThread {
@@ -64,6 +65,9 @@ const TITLES = [
   })`Find out why the sidebar jumps when the window is resized in split view`,
 ] as const;
 
+// Tags are the user's own words, like branch names, so they stay as typed.
+const TAGS = ["mobile", "review", "perf", "full-send"] as const;
+
 const BRANCHES = [
   "t3/mobile-workflows",
   "fix/deploy-check",
@@ -85,6 +89,7 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     remote: false,
     subagents: 0,
     pinned: true,
+    tags: ["mobile", "full-send"],
   },
   {
     title: 3,
@@ -107,6 +112,7 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     minutesAgo: 35,
     remote: false,
     subagents: 0,
+    tags: ["review"],
   },
   {
     title: 6,
@@ -140,6 +146,7 @@ const EXAMPLES: ReadonlyArray<PreviewSpec> = [
     minutesAgo: 9,
     remote: true,
     subagents: 2,
+    tags: ["perf"],
   },
   {
     title: 7,
@@ -220,6 +227,7 @@ function randomSpecs(random: () => number): ReadonlyArray<PreviewSpec> {
       remote: random() < 0.4,
       subagents: status === "waiting" ? 1 + Math.floor(random() * 3) : 0,
       pinned: random() < 0.15,
+      tags: TAGS.filter(() => random() < 0.25),
     };
   });
 }
@@ -321,6 +329,7 @@ function previewThread(
     settledAt: null,
     lastVisitedAt: unseen ? at(spec.minutesAgo + 5) : at(Math.max(0, spec.minutesAgo - 1)),
     deletedAt: null,
+    tags: spec.tags ?? [],
     pullRequests: spec.pullRequest
       ? [
           {

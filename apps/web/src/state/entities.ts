@@ -2,7 +2,7 @@ import type * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import { msg } from "gt-react";
-import { delegatedChildIsWorking } from "@t3tools/client-runtime/state/models";
+import { delegatedChildIsWorking, presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -17,12 +17,14 @@ import {
   type EnvironmentThreadStatus,
   type ThreadHistoryMeta,
   type ThreadSyncError,
+  threadFamilyRowsMissingFromShell,
 } from "@t3tools/client-runtime/state/threads";
 import {
   arrayElementsEqual,
   parseThreadKey,
   threadKey,
 } from "@t3tools/client-runtime/state/entities";
+import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
 import type {
   ModelSelection,
   ScopedProjectRef,
@@ -39,7 +41,8 @@ import type {
   TurnItemId,
 } from "@t3tools/contracts";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { useRealmDataStore } from "../realmDataStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentProjects } from "./projects";
 import { useEnvironmentQuery } from "./query";
@@ -48,6 +51,7 @@ import { environmentServerConfigsAtom, serverEnvironment } from "./server";
 import {
   allEnvironmentProjectSnapshotsReadyAtom,
   allEnvironmentShellsBootstrappedAtom,
+  environmentShell,
 } from "./shell";
 import { environmentThreadDetails, environmentThreadShells, threadFamilies } from "./threads";
 import { waitForAtomValue } from "./waitForAtomValue";
@@ -572,9 +576,10 @@ export function useEnvironmentSupportsReviewFileGroups(environmentId: Environmen
   );
 }
 
-/** Whether the environment's Labs → Thread groups setting is on. */
+/** Whether Labs → Thread groups applies here; Virtual Folders takes its place. */
 export function readEnvironmentThreadGroupsEnabled(environmentId: EnvironmentId): boolean {
   return (
+    !useRealmDataStore.getState().virtualFoldersEnabled &&
     appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.settings
       .threadGroupsEnabled === true
   );
@@ -734,6 +739,66 @@ export function useThreadHasSubagents(ref: ScopedThreadRef | null): boolean {
   return useAtomValue(
     ref === null ? NO_SUBAGENTS_ATOM : threadHasSubagentsAtomFamily(threadKey(ref)),
   );
+}
+
+// A family row keeps one presentation, so an unchanged family keeps its array.
+const presentedFamilyRows = new WeakMap<OrchestrationV2ThreadShell, EnvironmentThreadShell>();
+const presentFamilyRow = (environmentId: EnvironmentId, thread: OrchestrationV2ThreadShell) => {
+  const presented = presentedFamilyRows.get(thread) ?? presentThreadShell(environmentId, thread);
+  presentedFamilyRows.set(thread, presented);
+  return presented;
+};
+
+export const childThreadFamilyAtomFamily = Atom.family((key: string) => {
+  const ref = parseThreadKey(key);
+  let previous: ReadonlyArray<EnvironmentThreadShell> = [];
+  return Atom.make((get) => {
+    const threads = get(environmentThreadShells.environmentThreadsAtom(ref.environmentId));
+    const rootId =
+      threads.find((thread) => thread.id === ref.threadId)?.lineage.rootThreadId ?? ref.threadId;
+    const family = selectEnvironmentQueryData(
+      get(threadFamilies.familyAtom(ref.environmentId, ref.threadId)),
+    );
+    const shell = AsyncResult.getOrElse(
+      get(environmentShell.stateAtom(ref.environmentId)),
+      () => null,
+    );
+    const isChild = ({ lineage }: OrchestrationV2ThreadShell) =>
+      lineage.relationshipToParent === "subagent" || lineage.sideChat === true;
+    const inShell = threads.filter((thread) => thread.lineage.rootThreadId === rootId);
+    const live = inShell.filter(isChild).map(
+      (thread) =>
+        get(
+          environmentThreadShells.quietThreadShellAtom({
+            environmentId: ref.environmentId,
+            threadId: thread.id,
+          }),
+        ) ?? presentFamilyRow(ref.environmentId, thread),
+    );
+    const finished =
+      family === null || shell === null
+        ? []
+        : threadFamilyRowsMissingFromShell({
+            shellThreads: inShell,
+            families: [family],
+            removedAt: shell.removedAt,
+          })
+            .filter(isChild)
+            .map((thread) => presentFamilyRow(ref.environmentId, thread));
+    const next = [...live, ...finished];
+    if (arrayElementsEqual(previous, next)) return previous;
+    previous = next;
+    return next;
+  }).pipe(Atom.withLabel(`web-child-thread-family:${key}`));
+});
+
+/**
+ * Every side chat and subagent in a thread's family, finished subagents included. The shell leaves
+ * those out, so this reads the family once per connection. The rows stay out of the shared thread
+ * list.
+ */
+export function useChildThreadFamily(ref: ScopedThreadRef): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(childThreadFamilyAtomFamily(threadKey(ref)));
 }
 
 const EMPTY_NODE_ID_SET: ReadonlySet<NodeId> = new Set();

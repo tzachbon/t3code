@@ -11,6 +11,7 @@ const SIDEBAR_ROW_ITEM_IDS = [
   "terminals",
   "pullRequest",
   "issues",
+  "tags",
   // Stored as "agents" from before it was named; it is the provider running the thread.
   "agents",
   "subagents",
@@ -51,6 +52,7 @@ export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = 
   middle: ["title"],
   bottom: [
     "environment:wide",
+    "tags",
     "spacer",
     "terminals",
     "subagents",

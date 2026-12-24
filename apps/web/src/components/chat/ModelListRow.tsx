@@ -1,6 +1,6 @@
 import { type ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { CheckIcon, StarIcon } from "lucide-react";
 import { getDisplayModelName } from "./providerIconUtils";
 import { ComboboxItem } from "../ui/combobox";
@@ -11,6 +11,68 @@ import { cn } from "~/lib/utils";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import type { ModelEffortLevels } from "./ModelPickerContent";
+
+function ModelEffortBars(props: { levels: ModelEffortLevels; onPick: (level: string) => void }) {
+  const { choices } = props.levels;
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const index = choices.findIndex((choice) => choice.id === props.levels.value);
+  const shownIndex = previewIndex ?? index;
+  return (
+    <span
+      className="hidden items-baseline gap-1.5 transition-opacity duration-150 group-hover:inline-flex group-data-highlighted:inline-flex starting:opacity-0"
+      onPointerLeave={() => setPreviewIndex(null)}
+    >
+      <span
+        className={cn(
+          "grid justify-items-end whitespace-nowrap text-2xs leading-4",
+          previewIndex === null ? "text-muted-foreground" : "text-foreground",
+        )}
+      >
+        {choices.map((choice, at) => (
+          <span
+            key={choice.id}
+            aria-hidden={at !== shownIndex || undefined}
+            className={cn(
+              "col-start-1 row-start-1 transition-opacity duration-150",
+              at !== shownIndex && "opacity-0",
+            )}
+          >
+            {choice.label}
+          </span>
+        ))}
+      </span>
+      <span aria-hidden="true" className="flex h-5 items-end">
+        {choices.map((choice, at) => (
+          <button
+            key={choice.id}
+            type="button"
+            tabIndex={-1}
+            data-level={choice.id}
+            onPointerEnter={() => setPreviewIndex(at)}
+            onClick={(event) => {
+              event.stopPropagation();
+              props.onPick(choice.id);
+            }}
+            className="flex h-5 w-1.75 cursor-pointer items-end justify-center pb-0.75"
+          >
+            <span
+              className={cn(
+                "w-0.75 rounded-xs transition-colors",
+                at > shownIndex
+                  ? "bg-foreground/16"
+                  : previewIndex === null
+                    ? "bg-foreground/72"
+                    : "bg-foreground",
+              )}
+              style={{ height: 5 + (9 * at) / Math.max(choices.length - 1, 1) }}
+            />
+          </button>
+        ))}
+      </span>
+    </span>
+  );
+}
 
 export const ModelListRow = memo(function ModelListRow(props: {
   index: number;
@@ -35,6 +97,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
   jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
+  /** Replaces the jump shortcut on hover with bars that pick this model at a level. */
+  effortLevels?: ModelEffortLevels | null;
+  onPickEffort?: (instanceId: ProviderInstanceId, slug: string, level: string) => void;
 }) {
   const gt = useGT();
   const model = {
@@ -105,6 +170,22 @@ export const ModelListRow = memo(function ModelListRow(props: {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        {props.effortLevels && props.onPickEffort ? (
+          <ModelEffortBars
+            levels={props.effortLevels}
+            onPick={(level) => props.onPickEffort?.(props.instanceId, props.slug, level)}
+          />
+        ) : null}
+        {props.jumpLabel ? (
+          <span
+            className={cn(
+              "contents",
+              props.effortLevels && "group-hover:hidden group-data-highlighted:hidden",
+            )}
+          >
+            <Kbd>{props.jumpLabel}</Kbd>
+          </span>
+        ) : null}
         <SharedTooltipTrigger
           render={
             <Button
@@ -133,7 +214,6 @@ export const ModelListRow = memo(function ModelListRow(props: {
           label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
           align="center"
         />
-        {props.jumpLabel ? <Kbd>{props.jumpLabel}</Kbd> : null}
       </div>
     </ComboboxItem>
   );

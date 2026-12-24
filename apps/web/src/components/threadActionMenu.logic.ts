@@ -7,6 +7,9 @@ import type { MessageResolver } from "../i18n/messages";
 export type ThreadActionMenuId =
   | "find"
   | "popout"
+  | "show-in-folders"
+  | "move-to-folder"
+  | `move-to-folder:${string}`
   | "new-thread-on-branch"
   | "turn-into-project"
   | "project-settings"
@@ -14,6 +17,7 @@ export type ThreadActionMenuId =
   | "unpin"
   | "settle"
   | "unsettle"
+  | "settle-side-chats"
   | "auto-settle"
   | "auto-settle:enabled"
   | "auto-settle:disabled"
@@ -23,6 +27,7 @@ export type ThreadActionMenuId =
   | GroupMenuId
   | "rename"
   | "regenerate-title"
+  | TagMenuId
   | "mark-unread"
   | "organize"
   | "hand-off"
@@ -39,6 +44,8 @@ export type ThreadActionMenuId =
 
 /** `group` opens the dialog. `group:<id>` joins that group. `groups` is the submenu itself. */
 export type GroupMenuId = "groups" | "group" | `group:${string}` | "ungroup";
+/** "tags" opens the tags dialog; `tag:<name>` adds or removes one tag. */
+export type TagMenuId = "tags" | "tags-menu" | `tag:${string}`;
 
 export type DraftActionMenuId =
   | "copy"
@@ -109,9 +116,20 @@ export interface ThreadActionMenuState {
   /** Labs pop-out windows are on, or the thread has a window to return from. */
   readonly canPopout?: boolean;
   readonly isPoppedOut?: boolean;
+  readonly canShowInFolders?: boolean;
+  readonly folderMoveTargets?: ReadonlyArray<{
+    readonly id: string;
+    readonly label: string;
+    readonly checked: boolean;
+  }> | null;
   /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;
   readonly grouped?: boolean;
+  /** Tags in use on any thread, and this thread's own. Absent where the surface cannot tag. */
+  readonly tags?: {
+    readonly known: ReadonlyArray<string>;
+    readonly own: ReadonlyArray<string>;
+  };
   /** The groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
   readonly branch: string | null;
@@ -153,6 +171,8 @@ export type SidebarThreadMenuState = Omit<
   "canFind" | "autoSettleEnabled" | "groups" | "supports"
 > & {
   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
+  /** Side chats of this thread that are not settled yet. */
+  readonly openSideChatCount?: number;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
 };
@@ -162,11 +182,13 @@ export type SidebarThreadMenuState = Omit<
  * Hand off are only submenus; their children decide.
  */
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
+  if (action === "move-to-folder" || action.startsWith("move-to-folder:")) return false;
   return ![
     "find",
     "organize",
     "hand-off",
     "popout",
+    "show-in-folders",
     "new-thread-on-branch",
     "project-settings",
     "mark-unread",
@@ -199,6 +221,7 @@ export function isThreadTriageAction(action: string): boolean {
   return (
     action === "settle" ||
     action === "unsettle" ||
+    action === "settle-side-chats" ||
     action === "snooze" ||
     action === "unsnooze" ||
     action.startsWith("snooze:")
@@ -248,6 +271,31 @@ export function buildGroupMenuItems(
           },
         ]
       : []),
+  ];
+}
+
+/** Lists the tags to toggle. With none in use yet, the entry opens the dialog for a new tag. */
+function buildTagMenuItems(
+  tags: { readonly known: ReadonlyArray<string>; readonly own: ReadonlyArray<string> },
+  resolve: MessageResolver = mSource,
+): ReadonlyArray<ContextMenuItem<TagMenuId>> {
+  if (tags.known.length === 0) {
+    return [{ id: "tags", label: resolve(msg("Tags…")), icon: "hash" }];
+  }
+  return [
+    {
+      id: "tags-menu",
+      label: resolve(msg("Tags")),
+      icon: "hash",
+      children: [
+        ...tags.known.map((tag) => ({
+          id: `tag:${tag}` as const,
+          label: tag,
+          checked: tags.own.includes(tag),
+        })),
+        { id: "tags", label: resolve(msg("New tag…")), separatorBefore: true },
+      ],
+    },
   ];
 }
 
@@ -410,6 +458,15 @@ export function buildSidebarThreadMenuItems(
                 id: "settle" as const,
                 label: resolve(msg({ context: "verb, settle the thread" })`Settle`),
               },
+          ...(state.openSideChatCount
+            ? [
+                {
+                  id: "settle-side-chats" as const,
+                  label: resolve(msg("Settle all side chats")),
+                  detail: String(state.openSideChatCount),
+                },
+              ]
+            : []),
         ]
       : []),
     ...(state.hasCompletedRun && !state.isRunning
@@ -443,6 +500,24 @@ export function buildSidebarThreadMenuItems(
             id: "turn-into-project" as const,
             label: resolve(msg("Turn into project")),
             disabled: state.isRunning,
+          },
+        ]
+      : []),
+  ];
+  const folders: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.canShowInFolders
+      ? [{ id: "show-in-folders" as const, label: resolve(msg("Show in Folders")) }]
+      : []),
+    ...(state.folderMoveTargets && state.folderMoveTargets.length > 0
+      ? [
+          {
+            id: "move-to-folder" as const,
+            label: resolve(msg("Move to folder")),
+            children: state.folderMoveTargets.map((target) => ({
+              id: `move-to-folder:${target.id}` as const,
+              label: target.label,
+              checked: target.checked,
+            })),
           },
         ]
       : []),
@@ -488,6 +563,10 @@ export function buildSidebarThreadMenuItems(
         },
         organize,
       ),
+      ...(state.tags
+        ? buildTagMenuItems(state.tags, resolve).map(({ icon: _icon, ...item }) => item)
+        : []),
+      ...folders,
     ],
     [
       ...(state.canPopout
@@ -560,6 +639,29 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
+    ...(state.canShowInFolders
+      ? [
+          {
+            id: "show-in-folders" as const,
+            label: resolve(msg("Show in Folders")),
+            icon: "folder-tree",
+          },
+        ]
+      : []),
+    ...(state.folderMoveTargets && state.folderMoveTargets.length > 0
+      ? [
+          {
+            id: "move-to-folder" as const,
+            label: resolve(msg("Move to folder")),
+            icon: "folder",
+            children: state.folderMoveTargets.map((target) => ({
+              id: `move-to-folder:${target.id}` as const,
+              label: target.label,
+              checked: target.checked,
+            })),
+          },
+        ]
+      : []),
     ...(state.branch
       ? [
           {
@@ -603,6 +705,7 @@ export function buildThreadActionMenuItems(
     ...(state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
+    ...(state.tags ? buildTagMenuItems(state.tags, resolve) : []),
     {
       id: "rename",
       label: resolve(msg("Rename thread")),

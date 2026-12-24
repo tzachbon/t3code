@@ -606,6 +606,20 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta popout pop out detach floating standalone thread window")],
     desktopOnly: true,
   },
+  {
+    id: "realms",
+    title: msg("Realms"),
+    to: "/settings/labs",
+    searchTerms: [msg("beta realms workspaces project isolation silence notifications switcher")],
+  },
+  {
+    id: "virtual-folders",
+    title: msg("Virtual project folders"),
+    to: "/settings/labs",
+    searchTerms: [
+      msg("beta virtual folders nested hierarchy docked activity resizable panes icons colors"),
+    ],
+  },
 
   {
     id: "open-threads-at-last-user-message",

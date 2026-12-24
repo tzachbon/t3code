@@ -27,6 +27,7 @@ import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "~/hooks/useSettings";
+import { useRealmDataStore } from "~/realmDataStore";
 import { isTriagePrompt } from "@t3tools/shared/triagePrompt";
 import {
   groupIconFallbacks,
@@ -96,7 +97,9 @@ export function DraftHeroHeadline({
     draftId ? (store.getDraftSession(draftId)?.group?.name ?? null) : null,
   );
   // A machine with Thread groups off starts the thread ungrouped, so the draft names no group.
+  const virtualFoldersEnabled = useRealmDataStore((data) => data.virtualFoldersEnabled);
   const sendsToGroup =
+    !virtualFoldersEnabled &&
     environments.find((entry) => entry.environmentId === activeProjectRef?.environmentId)
       ?.serverConfig?.settings.threadGroupsEnabled === true;
   const openAddProject = () => openCommandPalette({ open: "add-project", draftId });

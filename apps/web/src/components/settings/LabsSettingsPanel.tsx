@@ -17,12 +17,14 @@ import {
   useClientSettings,
   useClientSettingsHydrationStatus,
 } from "~/hooks/useSettings";
+import { useRealmDataStore } from "../../realmDataStore";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { Switch } from "../ui/switch";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
+import { RealmsLabsSection } from "./RealmsLabsSection";
 import { ScopedSwitch } from "./ScopedSwitch";
 import {
   SettingResetButton,
@@ -50,6 +52,7 @@ export function LabsSettingsPanel() {
         <ThreadGroupTintRow />
         <BroadcastModeRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
+        <RealmsLabsSection />
         {/* Clerk is only mounted when this build has T3 Connect. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <WorkflowsRow />
@@ -93,6 +96,7 @@ function LabsNotice() {
 }
 
 function BoringSidebarRow() {
+  const virtualFoldersEnabled = useRealmDataStore((data) => data.virtualFoldersEnabled);
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -102,15 +106,17 @@ function BoringSidebarRow() {
       {...searchableSetting("boring-sidebar")}
       devicePreference
       description={gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
+      status={virtualFoldersEnabled ? gt`Off while Virtual Folders is on.` : undefined}
       control={
         <Switch
-          checked={settings.boringSidebarEnabled}
+          checked={settings.boringSidebarEnabled && !virtualFoldersEnabled}
+          disabled={virtualFoldersEnabled}
           onCheckedChange={(checked) => updateSettings({ boringSidebarEnabled: Boolean(checked) })}
           aria-label={gt`Boring sidebar (group by project)`}
         />
       }
     >
-      {settings.boringSidebarEnabled ? (
+      {settings.boringSidebarEnabled && !virtualFoldersEnabled ? (
         <div className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
           <BoringSidebarMultilineRow />
         </div>
@@ -120,6 +126,7 @@ function BoringSidebarRow() {
 }
 
 function ThreadGroupsRow() {
+  const virtualFoldersEnabled = useRealmDataStore((data) => data.virtualFoldersEnabled);
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -130,10 +137,12 @@ function ThreadGroupsRow() {
       {...searchableSetting("thread-groups")}
       settingKeys={["threadGroupsEnabled"]}
       description={gt`In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.`}
+      status={virtualFoldersEnabled ? gt`Off while Virtual Folders is on.` : undefined}
       control={
         <ScopedSwitch
           settingKeys={["threadGroupsEnabled"]}
-          checked={settings.threadGroupsEnabled}
+          checked={settings.threadGroupsEnabled && !virtualFoldersEnabled}
+          disabled={virtualFoldersEnabled}
           onCheckedChange={(checked) => updateSettings({ threadGroupsEnabled: Boolean(checked) })}
           aria-label={gt`Thread groups`}
         />

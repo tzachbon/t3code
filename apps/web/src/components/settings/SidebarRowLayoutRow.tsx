@@ -21,6 +21,7 @@ import {
   CpuIcon,
   SquareDashedIcon,
   TerminalIcon,
+  TagIcon,
   TypeIcon,
 } from "lucide-react";
 import {
@@ -858,6 +859,7 @@ const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer">, typeof TypeIcon> =
   subagents: BotIcon,
   pullRequest: PullRequestGlyph.pullRequest,
   issues: IssueGlyph.issue,
+  tags: TagIcon,
   agents: CpuIcon,
   time: ClockIcon,
 };

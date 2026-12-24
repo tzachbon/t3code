@@ -817,10 +817,27 @@ function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
 function SidebarContent({
   className,
   fixedHeader,
+  replaceContent,
   ...props
 }: React.ComponentProps<"div"> & {
   fixedHeader?: React.ReactNode;
+  replaceContent?: React.ReactNode;
 }) {
+  if (replaceContent !== undefined) {
+    return (
+      <>
+        {fixedHeader ? <div className="w-full shrink-0">{fixedHeader}</div> : null}
+        <div
+          className={cn(className, "flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden")}
+          data-sidebar="content"
+          data-slot="sidebar-content"
+          {...props}
+        >
+          {replaceContent}
+        </div>
+      </>
+    );
+  }
   return (
     <>
       {fixedHeader ? <div className="w-full shrink-0">{fixedHeader}</div> : null}

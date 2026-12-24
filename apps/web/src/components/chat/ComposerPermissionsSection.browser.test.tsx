@@ -10,7 +10,7 @@ import { ComposerContextPermissions } from "../ComposerContextPermissions";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { PortalContainerContext } from "../ui/portal-container";
 import {
-  focusRequestedPermission,
+  focusPermissionsOnOpen,
   markOpenToPermissions,
   useComposerMenuProps,
 } from "./composerEventScope";
@@ -26,7 +26,7 @@ function OverflowMenu() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <Menu onOpenChangeComplete={(open) => focusRequestedPermission(open, triggerRef.current)}>
+      <Menu onOpenChangeComplete={(open) => focusPermissionsOnOpen(open, triggerRef.current)}>
         <MenuTrigger ref={triggerRef}>More</MenuTrigger>
         <MenuPopup {...composerMenuProps}>
           <ComposerPermissionsSection
@@ -41,30 +41,25 @@ function OverflowMenu() {
   );
 }
 
-it("reaches Permissions with arrow keys, previews, and picks with Enter", async () => {
+it("reaches the Permissions slider from the keyboard and picks modes with arrows", async () => {
   await using screen = await render(<OverflowMenu />, { router: false }); // no routes involved
   const trigger = screen.getByRole("button", { name: "More" });
   await userEvent.tab();
   await expect.element(trigger).toHaveFocus();
   await userEvent.keyboard("{ArrowDown}");
-  const supervised = page.getByRole("menuitemradio", { name: "Supervised" });
-  await expect.element(supervised).toHaveFocus();
+  const slider = page.getByRole("slider", { name: "Permissions" });
+  await expect.element(slider).toHaveFocus();
   await expect
-    .element(supervised)
-    .toHaveAccessibleDescription("Ask before commands and file changes.");
+    .element(slider)
+    .toHaveAttribute("aria-valuetext", "Full access. Allow commands and edits without prompts.");
 
-  await userEvent.keyboard("{ArrowRight}");
-  await expect
-    .element(page.getByRole("menuitemradio", { name: "Auto-accept edits" }))
-    .toHaveFocus();
   await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
-  await expect.element(page.getByRole("menuitemradio", { name: "Supervised" })).toHaveFocus();
-
-  await userEvent.keyboard("{ArrowDown}{Enter}");
   await expect.element(screen.getByRole("status")).toHaveTextContent("auto-accept-edits");
-  await expect
-    .element(page.getByRole("menuitemradio", { name: "Supervised" }))
-    .not.toBeInTheDocument();
+  await expect.element(slider).toHaveFocus();
+  await userEvent.keyboard("{Home}");
+  await expect.element(screen.getByRole("status")).toHaveTextContent("approval-required");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(slider).not.toBeInTheDocument();
   await expect.element(trigger).toHaveFocus();
 });
 
@@ -85,27 +80,29 @@ function ContextPermissions() {
 it("opens permissions directly from the context strip and applies a supported mode", async () => {
   await using screen = await render(<ContextPermissions />, { router: false }); // no routes involved
   await userEvent.click(screen.getByRole("button", { name: "Permissions: Full access" }));
+  const slider = page.getByRole("slider", { name: "Permissions" });
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Full access" }))
-    .toHaveAttribute("aria-checked", "true");
+    .element(slider)
+    .toHaveAttribute("aria-valuetext", "Full access. Allow commands and edits without prompts.");
+  await userEvent.keyboard("{ArrowLeft}");
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Auto", exact: true }))
-    .not.toBeInTheDocument();
-  await userEvent.click(page.getByRole("menuitemradio", { name: "Supervised" }));
-  const trigger = screen.getByRole("button", { name: "Permissions: Supervised" });
-  await expect.element(trigger).toBeVisible();
+    .element(screen.getByRole("button", { name: "Permissions: Supervised" }))
+    .toBeVisible();
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Supervised" }))
-    .not.toBeInTheDocument();
-  await userEvent.click(trigger);
+    .element(slider)
+    .toHaveAttribute("aria-valuetext", "Supervised. Ask before commands and file changes.");
+  await userEvent.keyboard("{ArrowLeft}");
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Supervised" }))
-    .toHaveAttribute("aria-checked", "true");
+    .element(screen.getByRole("button", { name: "Permissions: Supervised" }))
+    .toBeVisible();
   await userEvent.keyboard("{Escape}");
-  await expect.element(trigger).toHaveFocus();
+  await expect.element(slider).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Permissions: Supervised" }))
+    .toHaveFocus();
 });
 
-it("focuses the checked permission and navigates with Left and Right arrows in a thread pop-out", async () => {
+it("focuses the Permissions slider in a thread pop-out", async () => {
   const popoutWindow = window.open("about:blank", "", "popup,width=480,height=320");
   if (popoutWindow === null) throw new Error("expected pop-out window to open");
   using _popout = { [Symbol.dispose]: () => popoutWindow.close() };
@@ -129,20 +126,8 @@ it("focuses the checked permission and navigates with Left and Right arrows in a
   });
 
   await vi.waitFor(() => {
-    expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Full access");
+    expect(popoutWindow.document.activeElement?.getAttribute("aria-valuetext")).toBe(
+      "Full access. Allow commands and edits without prompts.",
+    );
   });
-
-  const press = (key: string) =>
-    act(async () => {
-      const PopoutKeyboardEvent = (popoutWindow as typeof window).KeyboardEvent;
-      popoutWindow.document.activeElement?.dispatchEvent(
-        new PopoutKeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
-      );
-    });
-
-  await press("ArrowLeft");
-  expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Auto");
-
-  await press("ArrowRight");
-  expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Full access");
 });

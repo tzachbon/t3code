@@ -217,6 +217,23 @@ export function useSidebarOutlines(input: {
         : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
     );
   };
+  /** Every section, so opening one later shows the same choice. */
+  const setGroupsCollapsed = (groupIds: ReadonlySet<string>, collapse: boolean) => {
+    // Pinned and Active save the bare id, which stands for "active" here.
+    const keys = (["active", "snoozed", "settled"] as const).flatMap((section) =>
+      [...groupIds].map((groupId) => ({
+        key: collapseKey(section, groupId),
+        toggled: collapse !== startsCollapsed(section),
+      })),
+    );
+    const changed = new Set(keys.map(({ key }) => key));
+    setStored((ids) =>
+      [
+        ...ids.filter((id) => !changed.has(id)),
+        ...keys.filter(({ toggled }) => toggled).map(({ key }) => key),
+      ].slice(-MAX_COLLAPSED_GROUPS),
+    );
+  };
   const outlines = sidebarOutlines(
     input.sections,
     new Set(stored),
@@ -234,6 +251,7 @@ export function useSidebarOutlines(input: {
       [...outlines.values()].map((outline) => [outline.group.id, outline]),
     ),
     toggleGroup,
+    setGroupsCollapsed,
     // A collapsed group still shows the open thread's row, so settling it finds the thread after it.
     orderedThreadKeys: threadKeys.filter(
       (key) => key === routeKey || !outlines.get(key)?.collapsed,

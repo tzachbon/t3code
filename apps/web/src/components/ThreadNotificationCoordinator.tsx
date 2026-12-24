@@ -23,6 +23,7 @@ import {
 
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
+import { createRealmNotificationFilter } from "../lib/realmNotifications";
 import { environmentSummaries } from "../state/presentation";
 import { environmentShell } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
@@ -146,8 +147,13 @@ export function startThreadNotifications(
     const opened = threadKey({ environmentId, threadId });
     closeToasts((key) => key === opened);
   };
-  // A notification shown before the tag filter turned on must not stay on screen. While hiding,
-  // one whose thread left the live list (archived) cannot be judged, so it closes too.
+  const isThreadKeyMutedByActiveRealm = (key: string): boolean => {
+    const parsed = parseThreadKey(key);
+    const tracked = watched.get(parsed.environmentId)?.previous.get(parsed.threadId)?.thread;
+    return tracked !== undefined && realmNotificationFilter.isMuted(tracked);
+  };
+  // A notification shown before the tag filter or realm switch turned on must not stay on screen.
+  // While hiding, one whose thread left the live list (archived) cannot be judged, so it closes too.
   const closeHiddenPending = () => {
     const hidden = registry.get(environmentThreadShells.hiddenThreadKeysAtom);
     const live = registry.get(environmentThreadShells.anyEnvironmentHidingAtom)
@@ -158,6 +164,7 @@ export function startThreadNotifications(
       const state = watched.get(ref.environmentId)?.previous.get(ref.threadId);
       return (
         hidden.has(key) ||
+        isThreadKeyMutedByActiveRealm(key) ||
         (live !== null && !live.has(key)) ||
         (scopedProjectKeys !== null && (!state || !inProjectScope(ref.environmentId, state.thread)))
       );
@@ -171,6 +178,7 @@ export function startThreadNotifications(
     }
     if (count !== pending.size) setNotificationBadge(pending.size);
   };
+  const realmNotificationFilter = createRealmNotificationFilter(registry, closeHiddenPending);
   const clearPending = () => {
     for (const { notification } of pending.values()) notification.close();
     pending.clear();
@@ -188,7 +196,8 @@ export function startThreadNotifications(
       !inProjectScope(environmentId, thread) ||
       registry
         .get(environmentThreadShells.hiddenThreadKeysAtom)
-        .has(threadKey({ environmentId, threadId: thread.id }))
+        .has(threadKey({ environmentId, threadId: thread.id })) ||
+      realmNotificationFilter.isMuted(thread)
     )
       return;
     const { notificationMode, inAppNotificationsEnabled, notificationsOnlyWhenNeeded } =
@@ -561,6 +570,7 @@ export function startThreadNotifications(
     unsubscribeProjectScope();
     for (const unsubscribe of unsubscribeProjects) unsubscribe();
     unsubscribeEnvironmentIds();
+    realmNotificationFilter.dispose();
     for (const unsubscribe of unsubscribeHidden) unsubscribe();
     unsubscribeRoute();
     for (const entry of watched.values()) entry.unsubscribe();

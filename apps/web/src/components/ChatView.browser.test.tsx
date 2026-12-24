@@ -601,7 +601,10 @@ it("/side sends the draft's attachments and context, and keeps them when it does
         expect.objectContaining({ type: "message.dispatch", ...fields }),
       ),
     );
-    await expect.element(sideChatTabs).toHaveLength(openTabs);
+    // The sidebar lists the side chat under its thread too.
+    await expect
+      .poll(() => sideChatTabs.elements().filter((tab) => !tab.matches("[data-sidebar-row]")))
+      .toHaveLength(openTabs);
   };
 
   await sendImageToSideChat();

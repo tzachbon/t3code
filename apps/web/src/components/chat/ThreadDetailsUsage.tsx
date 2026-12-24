@@ -31,6 +31,7 @@ import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
+import type { TokenStatsView } from "./tokenStats";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
@@ -72,6 +73,7 @@ export interface ThreadDetailsUsageInput {
   readonly model: string | null;
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
+  readonly tokenStats?: TokenStatsView;
 }
 
 export type UsageTone = "error" | "warning" | null;
@@ -92,7 +94,7 @@ export function ThreadDetailsUsage({
   model,
   sources,
   cwd,
-}: Omit<ThreadDetailsUsageInput, "contextWindow"> & {
+}: Omit<ThreadDetailsUsageInput, "contextWindow" | "tokenStats"> & {
   readonly environmentId: EnvironmentId;
   readonly cwd: string | null;
 }) {
@@ -346,7 +348,13 @@ function UsageAccessRow({
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+export function ThreadDetailsContext({
+  usage,
+  stats,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly stats?: TokenStatsView | undefined;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -414,6 +422,32 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
             </>
           }
         />
+        {stats?.tokensPerSecond != null ? (
+          <UsageRow
+            label={gt({ context: "model output speed row label" })`Speed`}
+            fill={null}
+            tone={null}
+            value={gt`${{ speed: Math.round(stats.tokensPerSecond) }} tok/s`}
+            tooltip={
+              <span className="text-foreground">
+                {gt`Output tokens per second over the last 5 model responses`}
+              </span>
+            }
+          />
+        ) : null}
+        {stats?.cacheHitPercent != null ? (
+          <UsageRow
+            label={gt({ context: "prompt cache hit rate row label" })`Cache`}
+            fill={null}
+            tone={null}
+            value={`${Math.round(stats.cacheHitPercent)}%`}
+            tooltip={
+              <span className="text-foreground">
+                {gt`Share of the latest request's input read from the prompt cache`}
+              </span>
+            }
+          />
+        ) : null}
       </div>
     </ThreadDetailsSection>
   );

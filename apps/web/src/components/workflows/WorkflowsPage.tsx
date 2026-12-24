@@ -34,6 +34,7 @@ import {
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
 import { WorkflowInbox } from "./WorkflowInbox";
+import { WorkflowOverview } from "../workflowGraph/WorkflowPanel";
 import {
   activeWorkflowPaneTab,
   toggleWorkflowPaneTab,
@@ -51,8 +52,7 @@ export interface WorkflowsSearch extends WorkflowPaneState {
   /** The list to return to from a file, which always opens on its own server. */
   readonly definitions?: boolean | "all";
   readonly file?: string | undefined;
-  /** Only what needs you, worked through as a queue, instead of every run. */
-  readonly view?: "queue";
+  readonly view?: "queue" | "graphs";
   /** The picked question's run shows in place of the question. */
   readonly detail?: "run";
 }
@@ -101,14 +101,15 @@ export function WorkflowsPage() {
       : null;
   const run = search.run === undefined || allServers ? {} : { run: search.run };
   const editing = Boolean(search.definitions) || search.file !== undefined;
+  const graphs = search.view === "graphs" && !editing;
   const queue = search.view === "queue" && !editing;
   const scopeView = queue ? { view: "queue" as const } : {};
   const runOpen = search.detail === "run";
   // Opening or closing what is in place of a question keeps the list, with its place, under it.
   const stay = { ...scopeView, ...(runOpen ? { detail: "run" as const } : {}) };
-  // The two views are one list in two scopes; the list keeps its own pick across the switch.
-  const switchView = (next: "all" | "queue") => {
-    if ((next === "queue") === queue) return;
+  const switchView = (next: "all" | "queue" | "graphs") => {
+    if (next === "graphs") return go({ view: "graphs" });
+    if (!graphs && (next === "queue") === queue) return;
     go({ ...env, ...(next === "queue" ? { view: "queue" as const } : {}) });
   };
   // A run opened in place of its question is a step Browser Back undoes; closing it does the same.
@@ -290,9 +291,10 @@ export function WorkflowsPage() {
                 </>
               )}
             </WorkspaceBreadcrumb>
-            {(allServers && connected.length > 0) ||
-            (connected.length > 1 && environmentId !== null) ||
-            ((away !== null || turnedOff) && connected.length > 0) ? (
+            {!graphs &&
+            ((allServers && connected.length > 0) ||
+              (connected.length > 1 && environmentId !== null) ||
+              ((away !== null || turnedOff) && connected.length > 0)) ? (
               <Select
                 value={allServers ? "" : (environmentId ?? asked)}
                 itemToStringValue={(value) => value || "all"}
@@ -328,9 +330,10 @@ export function WorkflowsPage() {
               <ToggleGroup
                 aria-label={gt`How to show workflows`}
                 size="sm"
-                value={[queue ? "queue" : "all"]}
+                value={[graphs ? "graphs" : queue ? "queue" : "all"]}
                 onValueChange={(next) => {
-                  if (next[0] === "queue" || next[0] === "all") switchView(next[0]);
+                  if (next[0] === "queue" || next[0] === "all" || next[0] === "graphs")
+                    switchView(next[0]);
                 }}
               >
                 <Toggle value="queue">
@@ -341,6 +344,7 @@ export function WorkflowsPage() {
                 <Toggle value="all">
                   <T context="every workflow run">All runs</T>
                 </Toggle>
+                <Toggle value="graphs">{gt`Graphs`}</Toggle>
               </ToggleGroup>
             )}
             {environmentId === null || editing ? null : (
@@ -357,7 +361,9 @@ export function WorkflowsPage() {
               </Button>
             )}
           </WorkspacePageHeader>
-          {editing && fileEnvironmentId !== null ? (
+          {graphs ? (
+            <WorkflowOverview environmentIds={workflowIds} />
+          ) : editing && fileEnvironmentId !== null ? (
             <Suspense
               fallback={
                 <p className="p-6 text-sm text-muted-foreground" role="status">

@@ -65,6 +65,9 @@ import {
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
+  GaugeIcon,
+  ListTreeIcon,
+  NetworkIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
@@ -1872,6 +1875,36 @@ function OpenCommandPaletteDialog(props: {
         useRightPanelStore.getState().open(threadRef, "subagents");
       },
     });
+    actionItems.push({
+      kind: "action",
+      value: "action:open-usage-limits-panel",
+      searchTerms: ["usage", "limits", "quota", "rate", "panel"],
+      title: gt`Show usage limits`,
+      icon: <GaugeIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useRightPanelStore.getState().open(threadRef, "usage-limits");
+      },
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:open-thread-graph",
+      searchTerms: ["graph", "family", "tree", "forks", "subagents", "lineage"],
+      title: gt`Show thread graph`,
+      icon: <ListTreeIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useRightPanelStore.getState().open(threadRef, "thread-graph");
+      },
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:open-workflows",
+      searchTerms: ["workflow", "graph", "swarm", "srulik", "runs", "steps"],
+      title: gt`Show workflows for this chat`,
+      icon: <NetworkIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useRightPanelStore.getState().open(threadRef, "workflows");
+      },
+    });
   }
 
   if (activeThread !== null && canShareActiveThreadWithGuest) {
@@ -2105,6 +2138,17 @@ function OpenCommandPaletteDialog(props: {
             ? paletteRouteTarget.threadRef.environmentId
             : null),
       );
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:workflow-overview",
+    searchTerms: ["workflows", "runs", "graphs", "srulik", "swarm", "all"],
+    title: gt`Workflow overview`,
+    icon: <NetworkIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/workflows", search: { view: "graphs" } });
     },
   });
 
