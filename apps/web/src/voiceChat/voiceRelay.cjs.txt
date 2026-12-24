@@ -1,0 +1,10 @@
+const h=require('http'),c=require('crypto'),E={...process.env},{spawn}=require('child_process');let used=0;for(const k in E)if(k.startsWith('T3_VOICE_'))delete E[k];
+const V=process.env,s=h.createServer((q,r)=>{r.writeHead(404);r.end()});
+s.on('upgrade',(q,k)=>{if(used||q.url!=='/'+V.T3_VOICE_KEY||![undefined,V.T3_VOICE_ORIGIN].includes(q.headers.origin))return k.destroy();used=1;
+k.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+c.createHash('sha1').update(q.headers['sec-websocket-key']+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')+'\r\n\r\n');
+const x=spawn('"'+(V.T3_VOICE_CODEX||'codex')+'" app-server --stdio'+' hooks plugins apps memories multi_agent image_generation goals shell_tool unified_exec sleep_tool view_image'.replace(/ /g,' --disable '),{shell:true,env:E,stdio:['pipe','pipe','ignore']});
+const out=t=>{const d=Buffer.from(t),n=d.length;let H;if(n<126)H=Buffer.from([129,n]);else if(n<65536){H=Buffer.alloc(4);H[0]=129;H[1]=126;H.writeUInt16BE(n,2)}else{H=Buffer.alloc(10);H[0]=129;H[1]=127;H.writeBigUInt64BE(BigInt(n),2)}k.write(Buffer.concat([H,d]))};
+require('readline').createInterface({input:x.stdout}).on('line',out);x.on('exit',()=>k.end());x.stdin.on('error',()=>{});let b=Buffer.alloc(0),w=[];
+k.on('data',d=>{b=Buffer.concat([b,d]);for(;;){if(b.length<2)return;let n=b[1]&127,o=2;if(n===126){if(b.length<4)return;n=b.readUInt16BE(2);o=4}else if(n===127){if(b.length<10)return;n=Number(b.readBigUInt64BE(2));o=10}if(b.length<o+4+n)return;const f=b[0],m=b.subarray(o,o+4),p=Buffer.from(b.subarray(o+4,o+4+n));for(let i=0;i<n;i++)p[i]^=m[i&3];b=b.subarray(o+4+n);if((f&15)===8)return k.end();if((f&15)>2)continue;w.push(p);if(f&128){x.stdin.write(Buffer.concat([...w,Buffer.from('\n')]));w=[]}}});
+k.on('close',()=>{x.stdin.end();setTimeout(()=>process.exit(),1500)});k.on('error',()=>{})});
+s.listen(0,'127.0.0.1',()=>console.log('T3VOICEPORT='+s.address().port+';'));setTimeout(()=>used||process.exit(),30000);

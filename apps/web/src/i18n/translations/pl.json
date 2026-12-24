@@ -13635,5 +13635,20 @@
   "9b13105b5608d726": "Ta maszyna nie odpowiedziała na czas. Sprawdź jej połączenie i spróbuj ponownie.",
   "3998b2cccbfb5afc": "Jeśli dysk jest całkowicie pełny, zwolnij ręcznie trochę miejsca na tej maszynie i spróbuj ponownie.",
   "8ad88d03b55218b9": "W tym środowisku nie ma dostępnego modelu.",
-  "323fc526e0ca471b": "Dokończ wszystkie czaty boczne"
+  "323fc526e0ca471b": "Dokończ wszystkie czaty boczne",
+  "ef84de1d6d09d9da": "Wyciszono",
+  "cc542f625db37f50": "Zakończ rozmowę",
+  "edd5c71b41681e66": "Porozmawiaj z tym czatem",
+  "af5c6878a8300d5d": "Słucham",
+  "8bb5061027625d17": "Pracuję",
+  "bd47701421077792": "Mówię",
+  "c4b8966a65f33032": "Mikrofon jest niedostępny",
+  "ca8600a4c7516a40": "Rozmowa głosowa wymaga Node.js i Codex na tym komputerze",
+  "46df3705a08ef0ea": "Codex nie mógł rozpocząć rozmowy",
+  "7eadce3a79392548": "Rozmowa została przerwana",
+  "8ad0cf5c2c5841ed": "Rozmowa głosowa",
+  "7777229329a92acb": "Wycisz mikrofon",
+  "077f9ec884e17e9e": "Włącz mikrofon",
+  "7d0cc79b80aded45": "Wycisz głos agenta",
+  "b9211575fd701440": "Włącz głos agenta"
 }

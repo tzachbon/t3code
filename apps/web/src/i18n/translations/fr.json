@@ -12923,5 +12923,20 @@
   "9b13105b5608d726": "Cette machine n’a pas répondu à temps. Vérifiez sa connexion et réessayez.",
   "3998b2cccbfb5afc": "Si le disque est complètement plein, libérez un peu d’espace à la main sur cette machine, puis réessayez.",
   "8ad88d03b55218b9": "Aucun modèle n’est disponible dans cet environnement.",
-  "323fc526e0ca471b": "Clore toutes les discussions annexes"
+  "323fc526e0ca471b": "Clore toutes les discussions annexes",
+  "ef84de1d6d09d9da": "Micro coupé",
+  "cc542f625db37f50": "Terminer l’appel",
+  "edd5c71b41681e66": "Parler à ce chat",
+  "af5c6878a8300d5d": "À l’écoute",
+  "8bb5061027625d17": "Au travail",
+  "bd47701421077792": "Parle",
+  "c4b8966a65f33032": "Votre micro n’est pas disponible",
+  "ca8600a4c7516a40": "La voix nécessite Node.js et Codex sur ce PC",
+  "46df3705a08ef0ea": "Codex n’a pas pu démarrer l’appel",
+  "7eadce3a79392548": "L’appel a été coupé",
+  "8ad0cf5c2c5841ed": "Appel vocal",
+  "7777229329a92acb": "Couper le micro",
+  "077f9ec884e17e9e": "Réactiver le micro",
+  "7d0cc79b80aded45": "Couper la voix de l’agent",
+  "b9211575fd701440": "Réactiver la voix de l’agent"
 }

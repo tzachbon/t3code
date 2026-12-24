@@ -12597,5 +12597,20 @@
   "9b13105b5608d726": "Den här datorn svarade inte i tid. Kontrollera anslutningen och försök igen.",
   "3998b2cccbfb5afc": "Om disken är helt full frigör du lite utrymme på den datorn för hand och försöker sedan igen.",
   "8ad88d03b55218b9": "Ingen modell är tillgänglig i den här miljön.",
-  "323fc526e0ca471b": "Markera alla sidochattar som klara"
+  "323fc526e0ca471b": "Markera alla sidochattar som klara",
+  "ef84de1d6d09d9da": "Tystad",
+  "cc542f625db37f50": "Avsluta samtal",
+  "edd5c71b41681e66": "Prata med den här chatten",
+  "af5c6878a8300d5d": "Lyssnar",
+  "8bb5061027625d17": "Arbetar",
+  "bd47701421077792": "Talar",
+  "c4b8966a65f33032": "Din mikrofon är inte tillgänglig",
+  "ca8600a4c7516a40": "Röst kräver Node.js och Codex på den här datorn",
+  "46df3705a08ef0ea": "Codex kunde inte starta samtalet",
+  "7eadce3a79392548": "Samtalet bröts",
+  "8ad0cf5c2c5841ed": "Röstsamtal",
+  "7777229329a92acb": "Stäng av mikrofonen",
+  "077f9ec884e17e9e": "Slå på mikrofonen",
+  "7d0cc79b80aded45": "Stäng av agentens röst",
+  "b9211575fd701440": "Slå på agentens röst"
 }
