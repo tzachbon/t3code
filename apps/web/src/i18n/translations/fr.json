@@ -12939,5 +12939,16 @@
   "077f9ec884e17e9e": "Réactiver le micro",
   "7d0cc79b80aded45": "Couper la voix de l’agent",
   "b9211575fd701440": "Réactiver la voix de l’agent",
-  "4ab4c43cce10210b": "Déplacer l’appel avec les touches fléchées"
+  "4ab4c43cce10210b": "Déplacer l’appel avec les touches fléchées",
+  "dbc89be871663f92": "Utiliser",
+  "a59bd48a5aa2c925": "parler au chat appel vocal en direct Codex GPT Live local hors ligne modèle LFM3",
+  "2c5e60864fc71442": ["Utiliser ", ["name"], " pour les appels vocaux"],
+  "3739a28169400886": "Appels vocaux",
+  "34d5269f0520d333": "Qui répond quand vous parlez à un chat. Un changement s’applique dès le prochain appel.",
+  "1b7520402db22485": "Codex n’est pas configuré sur ce PC.",
+  "bddc8ae3810027c2": "GPT Live avec votre compte ChatGPT. La voix la plus intelligente, dans de nombreuses langues.",
+  "2cd52b19393c4508": ["Fonctionne sur ce PC, votre voix ne le quitte donc jamais. En anglais uniquement, et les erreurs de compréhension sont plus fréquentes. ", ["size"], ". Licence non valable pour les entreprises qui gagnent 10 millions de dollars ou plus par an."],
+  "d52a0012884180d1": "La voix a besoin de Node.js sur ce PC.",
+  "38ad5321f60ca686": "Non disponible pour ce type d’ordinateur.",
+  "8475e22cce5b4219": "La voix de ce PC a cessé de fonctionner"
 }

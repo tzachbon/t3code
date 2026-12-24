@@ -18,10 +18,16 @@ import {
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { create } from "zustand";
 
 import { isElectron } from "../env";
+import {
+  readLocalStorageValue,
+  useLocalStorage,
+  writeLocalStorageValue,
+} from "../hooks/useLocalStorage";
 import { newMessageId, randomUUID } from "../lib/utils";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { chooseRecordingMicrophone } from "../speech/browserMicrophones";
@@ -31,8 +37,12 @@ import { serverEnvironment } from "../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { terminalEnvironment } from "../state/terminal";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
+import { connectLocalVoice } from "./localVoice";
+import { localVoiceFailure, localVoiceProgram } from "./localVoiceModel";
 import {
   CONNECTING_CALL,
+  isCallProblem,
+  problem,
   startVoiceCall,
   type VoiceCall,
   type VoiceCallState,
@@ -66,78 +76,129 @@ async function run<A, E>(
   if (result._tag === "Failure") throw squashAtomCommandFailure(result);
 }
 
-async function openRelay(
+const SHELL_COMMAND = 'node -e "eval(process.env.T3_VOICE_RELAY)"\rexit\r';
+
+/**
+ * Runs one of the voice's own Node programs in a hidden terminal on this PC. `onOutput` gets
+ * everything it printed so far, and `onExit` runs when it ended by itself.
+ */
+export async function runVoiceProgram(
   environmentId: EnvironmentId,
-  providerInstanceId: ProviderInstanceId,
-): Promise<VoiceRelay> {
+  options: {
+    readonly source: string;
+    readonly env: Record<string, string>;
+    readonly providerInstanceId?: ProviderInstanceId;
+    readonly onOutput: (text: string) => void;
+    readonly onExit: () => void;
+  },
+): Promise<() => void> {
   const config = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
   if (!config || !readEnvironmentScope(environmentId, AuthTerminalOperateScope))
     throw new Error("This connection cannot start programs on this PC.");
-  const settings = config.settings.providerInstances[providerInstanceId]?.config as
-    | { readonly binaryPath?: unknown }
-    | undefined;
   const terminal = { threadId: VOICE_THREAD_ID, terminalId: `voice-${randomUUID()}` };
-  const key = randomUUID();
-  const close = () =>
-    void run(terminalEnvironment.close, environmentId, {
-      ...terminal,
-      deleteHistory: true,
-    }).catch(() => {});
+  let unsubscribe = () => {};
+  const close = () => {
+    unsubscribe();
+    void run(terminalEnvironment.close, environmentId, { ...terminal, deleteHistory: true }).catch(
+      () => {},
+    );
+  };
   try {
     await run(terminalEnvironment.open, environmentId, {
       ...terminal,
       cwd: config.cwd,
       cols: 200,
-      providerInstanceId,
-      env: {
-        T3_VOICE_KEY: key,
-        T3_VOICE_ORIGIN: window.location.origin,
-        T3_VOICE_RELAY: relaySource,
-        ...(typeof settings?.binaryPath === "string" && settings.binaryPath
-          ? { T3_VOICE_CODEX: settings.binaryPath }
-          : {}),
+      ...(options.providerInstanceId ? { providerInstanceId: options.providerInstanceId } : {}),
+      env: { ...options.env, T3_VOICE_RELAY: options.source },
+    });
+    unsubscribe = appAtomRegistry.subscribe(
+      terminalEnvironment.observe({ environmentId, input: terminal }),
+      (result) => {
+        const buffer = AsyncResult.getOrElse(result, () => null);
+        if (!buffer) return;
+        options.onOutput(terminalOutputText(buffer.output));
+        if (buffer.status === "exited" || buffer.status === "error") options.onExit();
       },
-    });
-    const port = new Promise<string>((resolve, reject) => {
-      const stop = () => {
-        clearTimeout(timer);
-        // The first value can arrive inside `subscribe`, before it returns.
-        queueMicrotask(() => unsubscribe());
-      };
-      const timer = setTimeout(() => {
-        stop();
-        reject(new Error("Codex did not start. Voice needs Node.js and Codex on this PC."));
-      }, RELAY_TIMEOUT_MS);
-      const unsubscribe = appAtomRegistry.subscribe(
-        terminalEnvironment.observe({ environmentId, input: terminal }),
-        (result) => {
-          const buffer = AsyncResult.getOrElse(result, () => null);
-          if (!buffer) return;
-          const found = /T3VOICEPORT=(\d+);/.exec(terminalOutputText(buffer.output));
-          if (found?.[1]) {
-            stop();
-            resolve(found[1]);
-          } else if (buffer.status === "exited" || buffer.status === "error") {
-            stop();
-            reject(new Error("Codex did not start. Voice needs Node.js and Codex on this PC."));
-          }
-        },
-        { immediate: true },
-      );
-    });
-    await run(terminalEnvironment.write, environmentId, {
-      ...terminal,
-      data: 'node -e "eval(process.env.T3_VOICE_RELAY)"\rexit\r',
-    });
-    return {
-      url: `ws://127.0.0.1:${await port}/${key}`,
-      close: () => void setTimeout(close, RELAY_EXIT_MS),
-    };
+      { immediate: true },
+    );
+    await run(terminalEnvironment.write, environmentId, { ...terminal, data: SHELL_COMMAND });
+    return close;
   } catch (cause) {
     close();
     throw cause;
   }
 }
+
+/** Starts a program that opens a port for this call, and waits for that port. */
+async function openRelay(
+  environmentId: EnvironmentId,
+  program: {
+    readonly source: string;
+    readonly env: Record<string, string>;
+    readonly providerInstanceId?: ProviderInstanceId;
+  },
+  /** The program's own report of why it can't start. */
+  readFailure: (text: string) => Error | null,
+): Promise<VoiceRelay> {
+  const key = randomUUID();
+  const port = Promise.withResolvers<string>();
+  const timer = setTimeout(() => port.reject(new Error("No answer")), RELAY_TIMEOUT_MS);
+  let printed = "";
+  let close = () => {};
+  // Rejected before anyone waits for it when the program ends at once.
+  port.promise.catch(() => {});
+  try {
+    close = await runVoiceProgram(environmentId, {
+      ...program,
+      env: { ...program.env, T3_VOICE_KEY: key, T3_VOICE_ORIGIN: window.location.origin },
+      onOutput: (text) => {
+        printed = text;
+        const found = /T3VOICEPORT=(\d+);/.exec(text)?.[1];
+        const failure = readFailure(text);
+        if (found) port.resolve(found);
+        else if (failure) port.reject(failure);
+      },
+      onExit: () => port.reject(readFailure(printed) ?? new Error("The program ended")),
+    });
+    return {
+      url: `ws://127.0.0.1:${await port.promise}/${key}`,
+      close: () => void setTimeout(close, RELAY_EXIT_MS),
+    };
+  } catch (cause) {
+    close();
+    throw cause;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function openCodexRelay({ environmentId, codexInstanceId }: VoiceHost): Promise<VoiceRelay> {
+  if (codexInstanceId === null) return Promise.reject(problem("setup"));
+  const config = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
+  const settings = config?.settings.providerInstances[codexInstanceId]?.config as
+    | { readonly binaryPath?: unknown }
+    | undefined;
+  return openRelay(
+    environmentId,
+    {
+      source: relaySource,
+      providerInstanceId: codexInstanceId,
+      env:
+        typeof settings?.binaryPath === "string" && settings.binaryPath
+          ? { T3_VOICE_CODEX: settings.binaryPath }
+          : {},
+    },
+    () => null,
+  );
+}
+
+const openLocalRelay = ({ environmentId }: VoiceHost): Promise<VoiceRelay> =>
+  openRelay(environmentId, localVoiceProgram("serve"), (text) => {
+    const reason = localVoiceFailure(text);
+    return reason === null ? null : problem("local", reason);
+  }).catch((cause: unknown) => {
+    throw isCallProblem(cause) ? cause : problem("local", "Voice needs Node.js on this PC.");
+  });
 
 function chatFor(ref: ScopedThreadRef, title: string): VoiceChat {
   const atom = environmentThreadDetails.stateAtom(ref);
@@ -198,6 +259,8 @@ interface VoiceSessionStore {
     readonly ref: ScopedThreadRef;
     readonly title: string;
     readonly host: VoiceHost;
+    /** Speaks through the downloaded model, not Codex. */
+    readonly local: boolean;
     readonly call: VoiceCall;
   } | null;
   readonly state: VoiceCallState;
@@ -239,10 +302,22 @@ export const useVoiceIsAway = (from: "chat" | "app") =>
 
 export interface VoiceHost {
   readonly environmentId: EnvironmentId;
-  readonly providerInstanceId: ProviderInstanceId;
+  /** Null when this PC has no working Codex. */
+  readonly codexInstanceId: ProviderInstanceId | null;
 }
 
-/** Where a call can run: this PC, with Codex. The chat itself may live on another machine. */
+const VoiceEngineChoice = Schema.Literals(["codex", "local"]);
+export type VoiceEngineChoice = typeof VoiceEngineChoice.Type;
+const ENGINE_KEY = "t3code:voice-engine:v1";
+
+/** Which voice this device's calls use. */
+export const useVoiceEngine = () =>
+  useLocalStorage<VoiceEngineChoice, VoiceEngineChoice>(ENGINE_KEY, "codex", VoiceEngineChoice);
+
+export const chooseVoiceEngine = (engine: VoiceEngineChoice) =>
+  writeLocalStorageValue(ENGINE_KEY, engine, "codex", VoiceEngineChoice);
+
+/** Where a call can run: this PC. The chat itself may live on another machine. */
 export function useVoiceHost(): VoiceHost | null {
   const environmentId = usePrimaryEnvironmentId();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
@@ -251,8 +326,8 @@ export function useVoiceHost(): VoiceHost | null {
   const codex = config?.providers.find(
     (provider) => provider.driver === "codex" && provider.enabled && provider.installed,
   );
-  return environmentId !== null && allowed && local && codex
-    ? { environmentId, providerInstanceId: codex.instanceId }
+  return environmentId !== null && allowed && local && config
+    ? { environmentId, codexInstanceId: codex?.instanceId ?? null }
     : null;
 }
 
@@ -279,15 +354,18 @@ export function startVoice(
 ) {
   endVoice();
   pendingLaunch = launch;
+  const local =
+    readLocalStorageValue(ENGINE_KEY, "codex" as VoiceEngineChoice, VoiceEngineChoice) === "local";
   const call = startVoiceCall({
     chat: chatFor(ref, title),
     openMicrophone: async () => requestMicrophone(await chooseRecordingMicrophone()),
-    openRelay: () => openRelay(host.environmentId, host.providerInstanceId),
+    openRelay: () => (local ? openLocalRelay(host) : openCodexRelay(host)),
+    ...(local ? { engine: connectLocalVoice } : {}),
     onState: (state) => {
       if (useVoiceSession.getState().active?.call === call) useVoiceSession.setState({ state });
     },
   });
-  useVoiceSession.setState({ active: { ref, title, host, call }, state: CONNECTING_CALL });
+  useVoiceSession.setState({ active: { ref, title, host, local, call }, state: CONNECTING_CALL });
 }
 
 export function endVoice() {

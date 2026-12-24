@@ -12339,5 +12339,16 @@
   "077f9ec884e17e9e": "Unmute microphone",
   "7d0cc79b80aded45": "Mute agent’s voice",
   "b9211575fd701440": "Unmute agent’s voice",
-  "4ab4c43cce10210b": "Move the call with the arrow keys"
+  "4ab4c43cce10210b": "Move the call with the arrow keys",
+  "dbc89be871663f92": "Use",
+  "a59bd48a5aa2c925": "talk to chat live voice call Codex GPT Live local offline model LFM3",
+  "2c5e60864fc71442": ["Use ", ["name"], " for voice calls"],
+  "3739a28169400886": "Voice calls",
+  "34d5269f0520d333": "Who answers when you talk to a chat. A change counts from the next call.",
+  "1b7520402db22485": "Codex isn’t set up on this PC.",
+  "bddc8ae3810027c2": "GPT Live through your ChatGPT account. The smarter voice, in many languages.",
+  "2cd52b19393c4508": ["Runs on this PC, so your voice never leaves it. English only, and it can misunderstand more often. ", ["size"], ". Not licensed for companies that earn $10 million or more a year."],
+  "d52a0012884180d1": "Voice needs Node.js on this PC.",
+  "38ad5321f60ca686": "Not available for this kind of computer.",
+  "8475e22cce5b4219": "The voice on this PC stopped working"
 }

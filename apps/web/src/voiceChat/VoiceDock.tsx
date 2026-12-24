@@ -114,7 +114,9 @@ function usePhaseLabel(state: VoiceCallState): string {
           ? gt`Voice needs Node.js and Codex on this PC`
           : state.problem === "codex"
             ? gt`Codex couldn’t start the call`
-            : gt`The call was cut off`;
+            : state.problem === "local"
+              ? gt`The voice on this PC stopped working`
+              : gt`The call was cut off`;
   }
 }
 
@@ -179,7 +181,9 @@ function VoiceBubble() {
 
   if (!call) return null;
   const failed = state.phase === "error";
-  const words = failed ? state.problem === "codex" && state.detail : state.caption?.text;
+  const words = failed
+    ? (state.problem === "codex" || state.problem === "local") && state.detail
+    : state.caption?.text;
   return (
     <section
       ref={bubbleRef}

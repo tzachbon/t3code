@@ -725,6 +725,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta database size disk storage cleanup retention tool output reasoning")],
   },
   {
+    id: "voice-calls",
+    title: msg("Voice calls"),
+    to: "/settings/voice",
+    searchTerms: [msg("talk to chat live voice call Codex GPT Live local offline model LFM3")],
+  },
+  {
     id: "voice-transcription-destination",
     title: msg("Transcribe with"),
     to: "/settings/voice",

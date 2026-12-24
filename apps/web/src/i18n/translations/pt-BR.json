@@ -12830,5 +12830,16 @@
   "077f9ec884e17e9e": "Ativar microfone",
   "7d0cc79b80aded45": "Silenciar a voz do agente",
   "b9211575fd701440": "Ativar a voz do agente",
-  "4ab4c43cce10210b": "Mover a chamada com as teclas de seta"
+  "4ab4c43cce10210b": "Mover a chamada com as teclas de seta",
+  "dbc89be871663f92": "Usar",
+  "a59bd48a5aa2c925": "falar com o chat chamada de voz ao vivo Codex GPT Live local offline modelo LFM3",
+  "2c5e60864fc71442": ["Usar ", ["name"], " nas chamadas de voz"],
+  "3739a28169400886": "Chamadas de voz",
+  "34d5269f0520d333": "Quem responde quando você fala com um chat. A mudança vale a partir da próxima chamada.",
+  "1b7520402db22485": "O Codex não está configurado neste PC.",
+  "bddc8ae3810027c2": "GPT Live pela sua conta do ChatGPT. A voz mais inteligente, em vários idiomas.",
+  "2cd52b19393c4508": ["Roda neste PC, então sua voz nunca sai dele. Somente em inglês, e pode entender errado com mais frequência. ", ["size"], ". Sem licença para empresas que faturam US$ 10 milhões ou mais por ano."],
+  "d52a0012884180d1": "A voz precisa do Node.js neste PC.",
+  "38ad5321f60ca686": "Não disponível para este tipo de computador.",
+  "8475e22cce5b4219": "A voz deste PC parou de funcionar"
 }

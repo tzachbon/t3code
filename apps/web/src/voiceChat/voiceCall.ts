@@ -1,14 +1,15 @@
 /* oxlint-disable t3code/no-untranslated-copy -- every sentence here is a prompt for the voice agent, not UI copy */
 /**
- * One live voice call for one chat. The voice runs in its own private Codex thread whose only
- * powers are the three tools below, so everything it does to the chat goes through `VoiceChat`.
- * Audio travels between this window and OpenAI over WebRTC. The relay carries only signaling.
+ * One live voice call for one chat. The voice's only powers are the three tools below, so
+ * everything it does to the chat goes through `VoiceChat`. By default it runs in its own private
+ * Codex thread: audio travels between this window and OpenAI over WebRTC, and the relay carries
+ * only signaling. Another `VoiceEngine` can take Codex's place.
  */
 
 import * as Schema from "effect/Schema";
 
 /** Why a call could not start or ended by itself. The UI owns the wording. */
-export type VoiceCallProblem = "microphone" | "setup" | "codex" | "connection";
+export type VoiceCallProblem = "microphone" | "setup" | "codex" | "local" | "connection";
 
 export type VoiceCallPhase = "connecting" | "listening" | "working" | "speaking" | "error";
 
@@ -19,7 +20,7 @@ export interface VoiceCallState {
   readonly silenced: boolean;
   readonly caption: { readonly role: "user" | "assistant"; readonly text: string } | null;
   readonly problem: VoiceCallProblem | null;
-  /** Codex's own words for the problem, when it gave any. */
+  /** The engine's own words for the problem, when it gave any. */
   readonly detail: string | null;
 }
 
@@ -50,6 +51,36 @@ export interface VoiceRelay {
   readonly close: () => void;
 }
 
+/** What a call gives the engine that speaks for it. */
+export interface VoiceEngineSession {
+  readonly socket: WebSocket;
+  readonly microphone: MediaStream;
+  readonly silenced: () => boolean;
+  /** Registers a cleanup for the end of the call. Throws when the call is already over. */
+  readonly onEnd: (cleanup: () => void) => void;
+  readonly fail: (cause: unknown) => void;
+  readonly runTool: (name: string, input: unknown) => Promise<{ success: boolean; text: string }>;
+  readonly showLine: (line: { role: "user" | "assistant"; text: string }) => void;
+  /** The chat as it is now. News is reported from this point on. */
+  readonly begin: () => VoiceChatSnapshot;
+  /** The chat as it is now, leaving the news alone. */
+  readonly read: () => VoiceChatSnapshot;
+}
+
+export interface VoiceEngineLink {
+  readonly heard: () => number;
+  readonly spoken: () => number;
+  readonly setSilenced: (silenced: boolean) => void;
+  /** Gives the voice something to tell the user. */
+  readonly tell: (text: string) => void;
+  /** Settles once the first word can be heard. */
+  readonly ready: Promise<void>;
+  /** What to tell the voice so it speaks first. Null when it greets by itself. */
+  readonly greeting: string | null;
+}
+
+export type VoiceEngine = (session: VoiceEngineSession) => Promise<VoiceEngineLink>;
+
 export interface VoiceCall {
   readonly setMuted: (muted: boolean) => void;
   readonly setSilenced: (silenced: boolean) => void;
@@ -77,7 +108,7 @@ const HISTORY_BYTES = 20_000;
 const REPLY_CHARS = 6_000;
 
 const noArguments = { type: "object", properties: {}, additionalProperties: false };
-const TOOLS = [
+export const TOOLS = [
   {
     type: "function",
     name: "read_chat",
@@ -119,7 +150,7 @@ const GREETING =
 const clip = (text: string, limit: number) =>
   text.length > limit ? `${text.slice(0, limit)} [cut off]` : text;
 
-const describeState = (chat: VoiceChatSnapshot) =>
+export const describeState = (chat: VoiceChatSnapshot) =>
   chat.waitingFor === "approval"
     ? "The agent is waiting for the user to approve something on screen."
     : chat.waitingFor === "answer"
@@ -170,17 +201,17 @@ export function chatNews(
 }
 
 class CallProblem extends Schema.TaggedError<CallProblem>()("CallProblem", {
-  problem: Schema.Literals(["microphone", "setup", "codex", "connection"]),
+  problem: Schema.Literals(["microphone", "setup", "codex", "local", "connection"]),
   detail: Schema.NullOr(Schema.String),
 }) {}
-const isCallProblem = Schema.is(CallProblem);
-const problem = (kind: VoiceCallProblem, detail: string | null = null) =>
+export const isCallProblem = Schema.is(CallProblem);
+export const problem = (kind: VoiceCallProblem, detail: string | null = null) =>
   new CallProblem({ problem: kind, detail });
 
-function meter(context: AudioContext, stream: MediaStream) {
+export function meter(context: AudioContext, source: AudioNode) {
   const analyser = context.createAnalyser();
   analyser.fftSize = 1024;
-  context.createMediaStreamSource(stream).connect(analyser);
+  source.connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
   return () => {
     analyser.getFloatTimeDomainData(samples);
@@ -202,6 +233,8 @@ export function startVoiceCall(options: {
   readonly chat: VoiceChat;
   readonly openMicrophone: () => Promise<MediaStream>;
   readonly openRelay: () => Promise<VoiceRelay>;
+  /** Codex when left out. */
+  readonly engine?: VoiceEngine;
   readonly onState: (state: VoiceCallState) => void;
 }): VoiceCall {
   const { chat, onState } = options;
@@ -213,7 +246,7 @@ export function startVoiceCall(options: {
   let live = false;
   let muted = false;
   let silenced = false;
-  let player: HTMLAudioElement | null = null;
+  let link: VoiceEngineLink | null = null;
   let toolsRunning = 0;
   let requestId = 0;
   let socket: WebSocket | null = null;
@@ -235,7 +268,7 @@ export function startVoiceCall(options: {
     state = next;
     onState(state);
   };
-  const showLine = ({ role, text }: (typeof lines)["user" | "assistant"]) => {
+  const showLine = ({ role, text }: { role: "user" | "assistant"; text: string }) => {
     if (/[\p{L}\p{N}]/u.test(text)) update({ caption: { role, text: text.trim() } });
   };
   const cleanUp = () => {
@@ -289,6 +322,24 @@ export function startVoiceCall(options: {
     await chat.send(message);
     return "Sent to the chat's agent. Its reply will be reported to you when it finishes.";
   };
+  const answerTool = async (name: string, input: unknown) => {
+    toolsRunning += 1;
+    try {
+      return { success: true, text: await runTool(name, input) };
+    } catch (cause) {
+      return {
+        success: false,
+        text: `That did not work: ${cause instanceof Error ? cause.message : "unknown error"}`,
+      };
+    } finally {
+      toolsRunning -= 1;
+    }
+  };
+  const begin = () => {
+    known = chat.read();
+    reportedId = latestReply(known)?.id;
+    return known;
+  };
 
   const receive = (message: RpcMessage, onSdp: (sdp: string) => void) => {
     const { id, method, params } = message;
@@ -301,19 +352,9 @@ export function startVoiceCall(options: {
       return;
     }
     if (method === "item/tool/call") {
-      toolsRunning += 1;
-      void runTool(params.tool, params.arguments)
-        .then(
-          (text) => ({ success: true, text }),
-          (cause: unknown) => ({
-            success: false,
-            text: `That did not work: ${cause instanceof Error ? cause.message : "unknown error"}`,
-          }),
-        )
-        .then(({ success, text }) => {
-          toolsRunning -= 1;
-          if (!over) post({ id, result: { success, contentItems: [{ type: "inputText", text }] } });
-        });
+      void answerTool(params.tool, params.arguments).then(({ success, text }) => {
+        if (!over) post({ id, result: { success, contentItems: [{ type: "inputText", text }] } });
+      });
       return;
     }
     if (id !== undefined) {
@@ -338,28 +379,7 @@ export function startVoiceCall(options: {
     }
   };
 
-  const connect = async () => {
-    const stream = await options.openMicrophone().catch(() => {
-      throw problem("microphone");
-    });
-    onEnd(() => stream.getTracks().forEach((track) => track.stop()));
-    microphone = stream;
-    stream.getTracks().forEach((track) => (track.enabled = !muted));
-    const relay = await options.openRelay().catch(() => {
-      throw problem("setup");
-    });
-    onEnd(relay.close);
-
-    const ws = new WebSocket(relay.url);
-    onEnd(() => ws.close());
-    await new Promise<void>((ok, no) => {
-      ws.addEventListener("open", () => ok());
-      ws.addEventListener("close", () => {
-        no(problem("connection"));
-        fail(problem("connection"));
-      });
-    });
-    socket = ws;
+  const connectCodex: VoiceEngine = async ({ socket: ws, microphone: stream }) => {
     let answer: (sdp: string) => void = () => {};
     const sdp = new Promise<string>((ok) => (answer = ok));
     ws.addEventListener("message", (event) => receive(JSON.parse(event.data as string), answer));
@@ -397,14 +417,13 @@ export function startVoiceCall(options: {
     const audio = new Audio();
     audio.autoplay = true;
     audio.muted = silenced;
-    player = audio;
     onEnd(() => (audio.srcObject = null));
-    const heard = meter(context, stream);
+    const heard = meter(context, context.createMediaStreamSource(stream));
     let spoken = () => 0;
     peer.addEventListener("track", (event) => {
       const remote = event.streams[0] ?? new MediaStream([event.track]);
       audio.srcObject = remote;
-      spoken = meter(context, remote);
+      spoken = meter(context, context.createMediaStreamSource(remote));
     });
     peer.addEventListener("connectionstatechange", () => {
       if (peer.connectionState === "failed") fail(problem("connection"));
@@ -420,8 +439,7 @@ export function startVoiceCall(options: {
         // A gathering network interface can hang; the candidates found by then are enough.
         setTimeout(ok, 1_500);
       });
-    known = chat.read();
-    reportedId = latestReply(known)?.id;
+    const now = begin();
     await request("thread/realtime/start", {
       threadId: voiceThreadId,
       outputModality: "audio",
@@ -431,7 +449,7 @@ export function startVoiceCall(options: {
       initialItems: [
         {
           role: "developer",
-          text: `This call is about one chat, called "${known.title}". ${describeState(known)} Its agent does the work. You pass requests on and report back. Never guess about the chat: check first. Keep every answer to one or two short sentences. The latest messages, oldest first:\n\n${transcript(known)}`,
+          text: `This call is about one chat, called "${now.title}". ${describeState(now)} Its agent does the work. You pass requests on and report back. Never guess about the chat: check first. Keep every answer to one or two short sentences. The latest messages, oldest first:\n\n${transcript(now)}`,
         },
       ],
     });
@@ -444,9 +462,59 @@ export function startVoiceCall(options: {
     });
     await peer.setRemoteDescription({ type: "answer", sdp: await sdp });
 
+    return {
+      heard,
+      spoken: () => spoken(),
+      setSilenced: (next) => (audio.muted = next),
+      tell,
+      greeting: GREETING,
+      ready: new Promise<void>((ok) => {
+        if (peer.connectionState === "connected") ok();
+        peer.addEventListener("connectionstatechange", () => {
+          if (peer.connectionState === "connected") ok();
+        });
+      }),
+    };
+  };
+
+  const connect = async () => {
+    const stream = await options.openMicrophone().catch(() => {
+      throw problem("microphone");
+    });
+    onEnd(() => stream.getTracks().forEach((track) => track.stop()));
+    microphone = stream;
+    stream.getTracks().forEach((track) => (track.enabled = !muted));
+    const relay = await options.openRelay().catch((cause: unknown) => {
+      throw isCallProblem(cause) ? cause : problem("setup");
+    });
+    onEnd(relay.close);
+
+    const ws = new WebSocket(relay.url);
+    onEnd(() => ws.close());
+    await new Promise<void>((ok, no) => {
+      ws.addEventListener("open", () => ok());
+      ws.addEventListener("close", () => {
+        no(problem("connection"));
+        fail(problem("connection"));
+      });
+    });
+    socket = ws;
+    const voice = await (options.engine ?? connectCodex)({
+      socket: ws,
+      microphone: stream,
+      silenced: () => silenced,
+      onEnd,
+      fail,
+      runTool: answerTool,
+      showLine,
+      begin,
+      read: chat.read,
+    });
+    link = voice;
+
     const timer = setInterval(() => {
-      levels.heard = muted ? 0 : heard();
-      levels.spoken = spoken();
+      levels.heard = muted ? 0 : voice.heard();
+      levels.spoken = voice.spoken();
       const now = performance.now();
       if (levels.spoken > 0.04) lastSpoke = now;
       update({
@@ -465,18 +533,13 @@ export function startVoiceCall(options: {
         const news = chatNews(known, next, reportedId);
         if (known.busy && !next.busy) reportedId = latestReply(next)?.id;
         known = next;
-        if (news) tell(news);
+        if (news) voice.tell(news);
       }),
     );
     live = true;
     // Sent once sound can arrive, so the first word is not lost.
-    if (peer.connectionState !== "connected")
-      await new Promise<void>((ok) =>
-        peer.addEventListener("connectionstatechange", () => {
-          if (peer.connectionState === "connected") ok();
-        }),
-      );
-    if (!over) tell(GREETING);
+    await voice.ready;
+    if (!over && voice.greeting !== null) voice.tell(voice.greeting);
   };
 
   const timeout = setTimeout(() => {
@@ -495,7 +558,7 @@ export function startVoiceCall(options: {
     },
     setSilenced: (next) => {
       silenced = next;
-      if (player) player.muted = next;
+      link?.setSilenced(next);
       update({ silenced: next });
     },
   };

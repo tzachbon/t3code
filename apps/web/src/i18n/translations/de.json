@@ -13119,5 +13119,16 @@
   "077f9ec884e17e9e": "Mikrofon einschalten",
   "7d0cc79b80aded45": "Stimme des Agenten stummschalten",
   "b9211575fd701440": "Stimme des Agenten einschalten",
-  "4ab4c43cce10210b": "Anruf mit den Pfeiltasten verschieben"
+  "4ab4c43cce10210b": "Anruf mit den Pfeiltasten verschieben",
+  "dbc89be871663f92": "Verwenden",
+  "a59bd48a5aa2c925": "mit chat sprechen live sprachanruf Codex GPT Live lokal offline modell LFM3",
+  "2c5e60864fc71442": [["name"], " für Sprachanrufe verwenden"],
+  "3739a28169400886": "Sprachanrufe",
+  "34d5269f0520d333": "Wer antwortet, wenn du mit einem Chat sprichst. Eine Änderung gilt ab dem nächsten Anruf.",
+  "1b7520402db22485": "Codex ist auf diesem PC nicht eingerichtet.",
+  "bddc8ae3810027c2": "GPT Live über dein ChatGPT-Konto. Die klügere Stimme, in vielen Sprachen.",
+  "2cd52b19393c4508": ["Läuft auf diesem PC, deine Stimme verlässt ihn also nie. Nur Englisch, und es kann öfter etwas falsch verstehen. ", ["size"], ". Nicht lizenziert für Unternehmen mit 10 Millionen US-Dollar oder mehr Jahresumsatz."],
+  "d52a0012884180d1": "Sprache benötigt Node.js auf diesem PC.",
+  "38ad5321f60ca686": "Für diese Art von Computer nicht verfügbar.",
+  "8475e22cce5b4219": "Die Stimme auf diesem PC funktioniert nicht mehr"
 }

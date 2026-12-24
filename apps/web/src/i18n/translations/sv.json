@@ -12613,5 +12613,16 @@
   "077f9ec884e17e9e": "Slå på mikrofonen",
   "7d0cc79b80aded45": "Stäng av agentens röst",
   "b9211575fd701440": "Slå på agentens röst",
-  "4ab4c43cce10210b": "Flytta samtalet med piltangenterna"
+  "4ab4c43cce10210b": "Flytta samtalet med piltangenterna",
+  "dbc89be871663f92": "Använd",
+  "a59bd48a5aa2c925": "prata med chatten live röstsamtal Codex GPT Live lokal offline modell LFM3",
+  "2c5e60864fc71442": ["Använd ", ["name"], " för röstsamtal"],
+  "3739a28169400886": "Röstsamtal",
+  "34d5269f0520d333": "Vem som svarar när du pratar med en chatt. En ändring gäller från nästa samtal.",
+  "1b7520402db22485": "Codex är inte konfigurerat på den här datorn.",
+  "bddc8ae3810027c2": "GPT Live via ditt ChatGPT-konto. Den smartare rösten, på många språk.",
+  "2cd52b19393c4508": ["Körs på den här datorn, så din röst lämnar den aldrig. Bara engelska, och den kan missförstå oftare. ", ["size"], ". Inte licensierad för företag som tjänar 10 miljoner dollar eller mer per år."],
+  "d52a0012884180d1": "Röst kräver Node.js på den här datorn.",
+  "38ad5321f60ca686": "Inte tillgängligt för den här typen av dator.",
+  "8475e22cce5b4219": "Rösten på den här datorn slutade fungera"
 }

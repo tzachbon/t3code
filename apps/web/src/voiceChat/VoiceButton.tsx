@@ -6,7 +6,13 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
-import { startVoice, useVoiceHost, useVoiceIsAway, useVoiceIsHere } from "./voiceSession";
+import {
+  startVoice,
+  useVoiceEngine,
+  useVoiceHost,
+  useVoiceIsAway,
+  useVoiceIsHere,
+} from "./voiceSession";
 import { VoiceWaveIcon } from "./VoiceWaveIcon";
 
 /**
@@ -22,7 +28,8 @@ export function VoiceButton(props: {
   const here = useVoiceIsHere(scopedThreadKey(props.threadRef));
   const away = useVoiceIsAway("chat");
   const [moving, setMoving] = useState(false);
-  if (host === null) return null;
+  const [engine] = useVoiceEngine();
+  if (host === null || (engine === "codex" && host.codexInstanceId === null)) return null;
   return (
     <SharedTooltipTrigger
       label={gt`Talk to this chat`}

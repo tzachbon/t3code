@@ -13651,5 +13651,16 @@
   "077f9ec884e17e9e": "Włącz mikrofon",
   "7d0cc79b80aded45": "Wycisz głos agenta",
   "b9211575fd701440": "Włącz głos agenta",
-  "4ab4c43cce10210b": "Przesuń rozmowę klawiszami strzałek"
+  "4ab4c43cce10210b": "Przesuń rozmowę klawiszami strzałek",
+  "dbc89be871663f92": "Użyj",
+  "a59bd48a5aa2c925": "rozmowa z czatem na żywo połączenie głosowe Codex GPT Live lokalny offline model LFM3",
+  "2c5e60864fc71442": ["Użyj ", ["name"], " do rozmów głosowych"],
+  "3739a28169400886": "Rozmowy głosowe",
+  "34d5269f0520d333": "Kto odpowiada, gdy mówisz do czatu. Zmiana działa od następnej rozmowy.",
+  "1b7520402db22485": "Codex nie jest skonfigurowany na tym komputerze.",
+  "bddc8ae3810027c2": "GPT Live przez Twoje konto ChatGPT. Mądrzejszy głos, w wielu językach.",
+  "2cd52b19393c4508": ["Działa na tym komputerze, więc Twój głos nigdy go nie opuszcza. Tylko po angielsku i może częściej źle zrozumieć. ", ["size"], ". Bez licencji dla firm zarabiających co najmniej 10 milionów dolarów rocznie."],
+  "d52a0012884180d1": "Głos wymaga Node.js na tym komputerze.",
+  "38ad5321f60ca686": "Niedostępne dla tego rodzaju komputera.",
+  "8475e22cce5b4219": "Głos na tym komputerze przestał działać"
 }
