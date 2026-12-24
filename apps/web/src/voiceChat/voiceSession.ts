@@ -203,12 +203,15 @@ interface VoiceSessionStore {
   readonly state: VoiceCallState;
   /** Chats on screen with a voice button. Side chats sit beside the main one. */
   readonly docks: ReadonlyArray<VoiceDockEntry>;
+  /** Where the user dragged the call, from the chat area's right and bottom edges. */
+  readonly spot: { readonly right: number; readonly bottom: number } | null;
 }
 
 export const useVoiceSession = create<VoiceSessionStore>(() => ({
   active: null,
   state: CONNECTING_CALL,
   docks: [],
+  spot: null,
 }));
 
 export interface VoiceDockEntry {
