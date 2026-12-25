@@ -1,9 +1,14 @@
 import { expect, it } from "vite-plus/test";
 
-import { chatNews, type VoiceChatSnapshot } from "./voiceCall";
+import { chatNews, describeChat, voicePrompt, type VoiceChatSnapshot } from "./voiceCall";
+import { describeActivity } from "./voiceSession";
 
 const chat = (change: Partial<VoiceChatSnapshot>): VoiceChatSnapshot => ({
   title: "Chat",
+  agent: "Claude, model Opus 5.6",
+  project: "shop",
+  branch: null,
+  activity: [],
   busy: false,
   waitingFor: null,
   ended: null,
@@ -30,4 +35,42 @@ it("reports a needed approval and an error, but not a stop the user asked for", 
   );
   expect(chatNews(working, chat({ ended: "failed" }), "old")).toContain("error");
   expect(chatNews(working, chat({ ended: "stopped", messages: replied }), "old")).toBeNull();
+});
+
+it("tells the voice whose voice it is and what the chat is doing", () => {
+  const now = chat({ busy: true, activity: ["Edited cart.ts"] });
+  expect(voicePrompt(now)).toContain("Claude, model Opus 5.6");
+  expect(describeChat(now)).toMatch(
+    /^State: Working now\.[^]*shop[^]*Edited cart\.ts[^]*Old reply/,
+  );
+  expect(describeChat(chat({ messages: [] }))).toContain("no messages yet");
+});
+
+it("sums up only the newest run, and never a command line", () => {
+  const item = (runId: string, fields: object) => ({ runId, status: "completed", ...fields });
+  const activity = describeActivity({
+    runs: [{ id: "one" }, { id: "two" }],
+    runtimeRequests: [{ id: "ask", status: "pending" }],
+    plans: [
+      { kind: "todo_list", runId: "two", steps: [{ status: "running", text: "Fix the cart" }] },
+    ],
+    subagents: [{ status: "running", title: "Reviewer", prompt: "Review it" }],
+    turnItems: [
+      item("one", { type: "file_change", fileName: "old.ts" }),
+      item("two", { type: "file_change", fileName: "cart.ts" }),
+      item("two", { type: "command_execution", input: "curl -H token=secret", status: "failed" }),
+      item("two", {
+        type: "user_input_request",
+        requestId: "ask",
+        questions: [{ question: "Which shop?" }],
+      }),
+    ],
+  } as unknown as Parameters<typeof describeActivity>[0]);
+  expect(activity).toEqual([
+    "Question on screen: Which shop?",
+    "Plan, running: Fix the cart",
+    "Helper at work: Reviewer",
+    "Edited cart.ts",
+    "Ran a command (curl), which failed",
+  ]);
 });

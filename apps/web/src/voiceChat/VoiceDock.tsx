@@ -21,6 +21,7 @@ import {
 } from "react";
 
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import { cn } from "~/lib/utils";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import type { VoiceCallState } from "./voiceCall";
@@ -271,10 +272,14 @@ function VoiceAway() {
       <button
         type="button"
         onClick={() =>
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams(active.ref),
-          })
+          void navigate(
+            active.draftId && useComposerDraftStore.getState().getDraftSession(active.draftId)
+              ? { to: "/draft/$draftId", params: { draftId: active.draftId } }
+              : {
+                  to: "/$environmentId/$threadId",
+                  params: buildThreadRouteParams(active.ref),
+                },
+          )
         }
         className="min-w-0 cursor-pointer rounded-full px-3 py-1 text-start outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset"
       >
@@ -321,8 +326,9 @@ export function VoiceDock(props: {
       data-voice-dock
       className={cn(
         "pointer-events-none absolute @container",
-        // Above the message box, which it may be dragged over.
-        moved ? "inset-0 z-30" : "chat-scroll-to-bottom z-20",
+        moved ? "inset-0" : "chat-scroll-to-bottom",
+        // Above the message box when it can lie over it: dragged there, or in a small new chat.
+        moved || props.bottom === 0 ? "z-30" : "z-20",
       )}
       style={moved ? undefined : { bottom: props.bottom }}
     >

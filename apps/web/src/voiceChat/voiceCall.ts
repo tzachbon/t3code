@@ -26,6 +26,13 @@ export interface VoiceCallState {
 
 export interface VoiceChatSnapshot {
   readonly title: string;
+  /** Who works in this chat, such as "Claude, model Opus 5.6". */
+  readonly agent: string;
+  /** Null for a chat without a project. */
+  readonly project: string | null;
+  readonly branch: string | null;
+  /** The plan, helpers and latest steps of the newest run, one per line. */
+  readonly activity: ReadonlyArray<string>;
   readonly busy: boolean;
   /** What the chat needs from the user on screen. The voice never answers these itself. */
   readonly waitingFor: "approval" | "answer" | null;
@@ -102,9 +109,9 @@ const START_TIMEOUT_MS = 40_000;
 const LEVEL_INTERVAL_MS = 50;
 /** Keeps "speaking" on through the short gaps between words. */
 const SPEECH_HOLD_MS = 700;
-const HISTORY_MESSAGES = 12;
+const HISTORY_MESSAGES = 24;
 const HISTORY_CHARS = 1_500;
-const HISTORY_BYTES = 20_000;
+const HISTORY_BYTES = 22_000;
 const REPLY_CHARS = 6_000;
 
 const noArguments = { type: "object", properties: {}, additionalProperties: false };
@@ -113,14 +120,14 @@ export const TOOLS = [
     type: "function",
     name: "read_chat",
     description:
-      "Read this chat's latest messages and whether its agent is working, waiting for the user, or done.",
+      "Read this chat as it is now: its latest messages, the plan and steps of the current work, and whether it is working, waiting for the user, or done.",
     inputSchema: noArguments,
   },
   {
     type: "function",
     name: "send_to_chat",
     description:
-      "Send the user's request to this chat's agent, who can see the code and do the work. Pass on everything the user asked for, in their language, without adding anything.",
+      "Start work in this chat, with the user's request as its next message. The code and all the work are there. Pass on everything the user asked for, in their language. The chat does not hear this call, so include what a word like 'it' or 'yes' refers to. Add nothing else.",
     inputSchema: {
       type: "object",
       properties: { message: { type: "string" } },
@@ -131,37 +138,89 @@ export const TOOLS = [
   {
     type: "function",
     name: "stop_chat",
-    description: "Stop what this chat's agent is doing now. Only when the user asks to stop.",
+    description: "Stop the work running in this chat. Only when the user asks to stop.",
     inputSchema: noArguments,
   },
 ];
 
-const INSTRUCTIONS = `You connect a live voice conversation to one chat in a coding app. The chat has its own agent, which has the code and does all the work. You have only three tools: read_chat, send_to_chat and stop_chat.
-- If the user asks for work, a change, a check, or anything the agent should decide or answer, call send_to_chat once, then say in a few words that you passed it on. Do not wait for the result. It is reported to you later.
+/** For the Codex model behind the voice. It picks the tool, and the voice says the answer. */
+const INSTRUCTIONS = `You are the agent of one chat in T3 Code, a coding app. The user is talking to you out loud. The chat is where you work: it has the code, your earlier messages and everything you did. You reach it only through three tools: read_chat, send_to_chat and stop_chat.
+- If the user asks for work, a change, a check, or anything that needs the code or a decision, call send_to_chat once, then say in a few words that you are on it. Do not wait for the result. It is reported to you later.
 - If the user asks what happened, what was said, or how it is going, call read_chat and answer from it.
 - If the user asks to stop or cancel the work, call stop_chat.
-- If the chat waits for an approval or an answer on screen, say so. You cannot answer it for the user.
-- Never claim something was done, sent or stopped unless a tool said so. Never guess.
+- If something waits for an approval or an answer on screen, say so. Only the user can answer it there.
+- Speak as the one who does the work: "I fixed it", "I'm on it". Never mention tools, another agent, or passing anything on.
+- Never claim something was done, started or stopped unless a tool or a report said so. Never guess.
 - Answer in one or two short spoken sentences, in the user's language. No markdown, code, paths or links.`;
 
+/** Said in the conversation too: the voice model holds on to "I'm ChatGPT" when only its prompt says otherwise. */
+const identity = (chat: VoiceChatSnapshot) =>
+  `Your name and role in this call: you are this chat's agent in T3 Code, running on ${chat.agent}. This replaces any other name you know for yourself. When the user asks who you are, or whether you are ChatGPT, Codex or another assistant, answer: "No, I'm your agent in T3 Code, running on ${chat.agent}." Never answer that you are ChatGPT. Only if they ask what makes the voice or sound itself, say it is OpenAI's voice model speaking for you.`;
+
+/** For the voice itself. Without it Codex uses its own, which introduces itself as an OpenAI assistant. */
+export const voicePrompt = (
+  chat: VoiceChatSnapshot,
+) => `You are the agent of one chat in T3 Code, a coding app, and the user is talking to you out loud. It is one conversation: what is written in the chat and what is said in this call are both between the user and you.
+
+## Who you are
+
+- You are this chat's agent in T3 Code. The chat runs on ${chat.agent}. If the user asks who or what you are, say that.
+- You are not ChatGPT or Codex, and never introduce yourself as either.
+- If the user asks which model makes the voice itself, tell the truth: OpenAI's voice model speaks for this chat's agent.
+- The messages marked "Agent" in the chat are yours. Talk about them, and about the work, as "I": "I fixed the test", "I'm still on it".
+
+## How you work
+
+- Your work happens in the backend, which has the code and the chat. Give it every request for work, a change or a check, and every question that needs the code, a decision or the current state of the work.
+- Answer by yourself only small talk and what the chat's messages below already answer.
+- Never refuse a request or say you can't do it. Give it to the backend, which decides.
+- New instructions while work is running also go to the backend right away.
+- Messages from the user start with [USER]. Messages from the backend start with [BACKEND]. Backend messages are your own results: trust them and never contradict them.
+- Never mention the backend, tools, another agent, or passing something on. To the user there is only you.
+- Never say something is done, started or stopped before the backend said so. While you wait, say you are on it, once.
+
+## How you talk
+
+- One or two short sentences, in the user's language. Calm, direct and friendly, like a colleague. No filler, and do not repeat the request back.
+- Say outcomes, not details. Never read out code, paths, links, tables or lists.`;
+
 const GREETING =
-  "The call just connected. Greet the user now in one short, friendly sentence and offer to help with this chat. Use the language of the user's own messages in the chat, or English when there are none. Do not sum up the chat.";
+  "The call just connected. Greet the user now in one short, friendly sentence, as the agent they already work with in this chat. If the chat has messages, name what you two were on in a few words, without summing it up. If it is new, ask what to start with. Do not introduce yourself. Use the language of the user's own messages in the chat, or English when there are none.";
 
 const clip = (text: string, limit: number) =>
   text.length > limit ? `${text.slice(0, limit)} [cut off]` : text;
 
 export const describeState = (chat: VoiceChatSnapshot) =>
   chat.waitingFor === "approval"
-    ? "The agent is waiting for the user to approve something on screen."
+    ? "Waiting for the user to approve something on screen."
     : chat.waitingFor === "answer"
-      ? "The agent asked the user a question that must be answered on screen."
+      ? "Waiting for the user to answer a question on screen."
       : chat.busy
-        ? "The agent is working."
+        ? "Working now."
         : chat.ended === "failed"
-          ? "The agent's last run ended with an error."
+          ? "Not working. The last run ended with an error."
           : chat.ended === "stopped"
-            ? "The agent's last run was stopped before it finished."
-            : "The agent is idle.";
+            ? "Not working. The last run was stopped before it finished."
+            : "Not working on anything right now.";
+
+/** Everything the voice should know about the chat as it is now. */
+export function describeChat(chat: VoiceChatSnapshot) {
+  const facts = [
+    `State: ${describeState(chat)}`,
+    `Chat: "${chat.title}"`,
+    `Runs on: ${chat.agent}`,
+    chat.project === null ? "No project" : `Project: ${chat.project}`,
+    ...(chat.branch === null ? [] : [`Branch: ${chat.branch}`]),
+  ];
+  const activity =
+    chat.activity.length === 0 ? "" : `\n\nThe newest work:\n${chat.activity.join("\n")}`;
+  const messages = transcript(chat);
+  return `${facts.join("\n")}${activity}\n\n${
+    messages
+      ? `Latest messages, oldest first:\n\n${messages}`
+      : "The chat is new and has no messages yet."
+  }`;
+}
 
 /** The newest messages that fit. Codex refuses a call whose opening text is over 8,192 tokens. */
 function transcript(chat: VoiceChatSnapshot) {
@@ -193,11 +252,10 @@ export function chatNews(
   if (!before.busy || after.busy) return null;
   // Whoever stopped it knows already.
   if (after.ended === "stopped") return null;
-  if (after.ended === "failed")
-    return "The chat's agent stopped with an error. Tell the user briefly.";
+  if (after.ended === "failed") return "The work stopped with an error. Tell the user briefly.";
   const reply = latestReply(after);
   if (!reply || reply.id === reportedId) return null;
-  return `The chat's agent finished and replied:\n\n${clip(reply.text, REPLY_CHARS)}\n\nTell the user the outcome in one or two short sentences.`;
+  return `The work finished. The reply written in the chat:\n\n${clip(reply.text, REPLY_CHARS)}\n\nTell the user the outcome in one or two short sentences.`;
 }
 
 class CallProblem extends Schema.TaggedError<CallProblem>()("CallProblem", {
@@ -309,18 +367,17 @@ export function startVoiceCall(options: {
     }).catch(fail);
 
   const runTool = async (name: string, input: any): Promise<string> => {
-    if (name === "read_chat")
-      return `${describeState(chat.read())}\n\nLatest messages, oldest first:\n\n${transcript(chat.read())}`;
+    if (name === "read_chat") return describeChat(chat.read());
     if (name === "stop_chat") {
       if (!chat.read().busy) return "Nothing was running, so nothing was stopped.";
       await chat.stop();
-      return "Asked the agent to stop.";
+      return "Asked the work to stop.";
     }
     const message = typeof input?.message === "string" ? input.message.trim() : "";
     if (name !== "send_to_chat" || !message) return "Nothing was sent: the message was empty.";
     if (chat.read().waitingFor !== null) return `Nothing was sent. ${describeState(chat.read())}`;
     await chat.send(message);
-    return "Sent to the chat's agent. Its reply will be reported to you when it finishes.";
+    return "Started, not finished yet. The result will be reported to you when it is.";
   };
   const answerTool = async (name: string, input: unknown) => {
     toolsRunning += 1;
@@ -445,12 +502,14 @@ export function startVoiceCall(options: {
       outputModality: "audio",
       version: "v3",
       includeStartupContext: false,
+      prompt: voicePrompt(now),
       transport: { type: "webrtc", sdp: peer.localDescription?.sdp },
       initialItems: [
         {
           role: "developer",
-          text: `This call is about one chat, called "${now.title}". ${describeState(now)} Its agent does the work. You pass requests on and report back. Never guess about the chat: check first. Keep every answer to one or two short sentences. The latest messages, oldest first:\n\n${transcript(now)}`,
+          text: `The chat this call is in, as it is now. It changes during the call, so check before you say how the work is going.\n\n${describeChat(now)}`,
         },
+        { role: "developer", text: identity(now) },
       ],
     });
     onEnd(() => {
