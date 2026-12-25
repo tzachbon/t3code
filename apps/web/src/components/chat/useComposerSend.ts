@@ -486,6 +486,8 @@ export function useComposerSend(input: ComposerSendInput) {
     detachedOverride?: {
       readonly prompt: string;
       readonly sendContext: ReturnType<NonNullable<ComposerHandleRef["current"]>["getSendContext"]>;
+      /** The message was not written in the composer, so what is there stays. */
+      readonly keepsDraft?: boolean;
     },
   ) => {
     e?.preventDefault();
@@ -643,7 +645,10 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return;
     }
-    const heldForImages = directAnnotation ? null : holdComposerSend(composerDraftTarget);
+    const heldForImages =
+      directAnnotation || detachedOverride?.keepsDraft
+        ? null
+        : holdComposerSend(composerDraftTarget);
     if (heldForImages) {
       if ((await heldForImages).status === "cancelled") return;
       const draftAfterHold = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
@@ -1604,8 +1609,10 @@ export function useComposerSend(input: ComposerSendInput) {
     if (sentDraftThreadRef) markPromotedDraftThreadByRef(sentDraftThreadRef);
     const wasFollowUpDraft = isFollowUpDraft(composerDraftTarget);
     const messageSent = Promise.withResolvers<void>();
-    clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent.promise });
-    writeToEditor("");
+    if (!detachedOverride?.keepsDraft) {
+      clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent.promise });
+      writeToEditor("");
+    }
 
     const title = deriveComposerSendTitle(sendSnapshot, m);
     const threadCreateModelSelection = createModelSelection(

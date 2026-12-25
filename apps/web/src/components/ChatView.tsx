@@ -480,6 +480,7 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { observeResize } from "~/lib/observeResize";
 import { VoiceDock } from "~/voiceChat/VoiceDock";
+import { registerVoiceDraft } from "~/voiceChat/voiceSession";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
@@ -3754,6 +3755,37 @@ export default function ChatView(props: ChatViewProps) {
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
   const onComposerSendStable = useStableCallback(onSend);
+  const startDraftByVoice = useStableCallback(async (prompt: string) => {
+    const sendContext = composerRef.current?.getSendContext();
+    if (!sendContext || !draftId) throw new Error("the message box is not ready");
+    await onSend(undefined, "auto", "foreground", undefined, {
+      prompt,
+      keepsDraft: true,
+      sendContext: {
+        ...sendContext,
+        prompt,
+        images: [],
+        files: [],
+        terminalContexts: [],
+        previewAnnotations: [],
+        reviewComments: [],
+        threadContexts: [],
+        environmentContexts: [],
+        multipleModelSelections: null,
+      },
+    });
+    const drafts = useComposerDraftStore.getState();
+    if (!drafts.getDraftSession(draftId)?.promotedTo && !drafts.getPromotedDraftRedirect(draftId))
+      throw new Error("the chat could not start, the reason is on screen");
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lets a voice call outside React send this new chat's first message
+  useEffect(() => {
+    if (!draftId || !isLocalDraftThread) return;
+    return registerVoiceDraft(draftId, {
+      start: startDraftByVoice,
+      model: () => composerRef.current?.getSendContext().selectedModelSelection ?? null,
+    });
+  }, [composerRef, draftId, isLocalDraftThread, startDraftByVoice]);
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -4075,7 +4107,11 @@ export default function ChatView(props: ChatViewProps) {
     return embedded ? null : <NoActiveThreadState />;
   }
 
-  const voiceOffered = isServerThread && !isProviderSubagent && !poppedOut && canOperateThread;
+  const voiceOffered =
+    (isServerThread || (isLocalDraftThread && draftId !== null)) &&
+    !isProviderSubagent &&
+    !poppedOut &&
+    canOperateThread;
   const rightPanelContent = activeThreadRef ? (
     <ThreadRightPanelSurfaceContent
       surface={renderedRightPanelSurface}
@@ -4446,7 +4482,8 @@ export default function ChatView(props: ChatViewProps) {
               {voiceOffered ? (
                 <VoiceDock
                   threadRef={routeThreadRef}
-                  bottom={composerTimelineInset}
+                  // A new chat's message box floats mid-pane, so the call stands at the bottom.
+                  bottom={isDraftHeroState ? 0 : composerTimelineInset}
                   main={!embedded}
                 />
               ) : null}

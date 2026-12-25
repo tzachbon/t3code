@@ -1,25 +1,27 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
-import { startVoice, useVoiceHost, useVoiceIsAway, useVoiceIsHere } from "./voiceSession";
+import {
+  startVoice,
+  useVoiceHost,
+  useVoiceIsAway,
+  useVoiceIsHere,
+  type VoiceTarget,
+} from "./voiceSession";
 import { VoiceWaveIcon } from "./VoiceWaveIcon";
 
 /**
  * Starts a call from the message box. During the call the icon is out in the bubble, and its
  * place stays empty so nothing else in the row moves.
  */
-export function VoiceButton(props: {
-  readonly threadRef: ScopedThreadRef;
-  readonly title: string;
-}) {
+export function VoiceButton({ target }: { readonly target: VoiceTarget }) {
   const gt = useGT();
   const host = useVoiceHost();
-  const here = useVoiceIsHere(scopedThreadKey(props.threadRef));
+  const here = useVoiceIsHere(scopedThreadKey(target.ref));
   const away = useVoiceIsAway("chat");
   const [moving, setMoving] = useState(false);
   if (host === null) return null;
@@ -40,7 +42,7 @@ export function VoiceButton(props: {
           onBlur={() => setMoving(false)}
           onClick={(event) => {
             setMoving(false);
-            startVoice(props.threadRef, props.title, host, {
+            startVoice(target, host, {
               from: event.currentTarget.getBoundingClientRect(),
               byKeyboard: event.detail === 0,
             });
