@@ -1,6 +1,7 @@
 import { useBroadcastMode } from "~/hooks/useBroadcastMode";
 import { reportClientError } from "~/lib/clientErrorReporting";
 import type { ServerLifecycleWelcomePayload } from "@t3tools/contracts/server";
+import { VoiceAwayHost } from "../voiceChat/VoiceDock";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   Outlet,
@@ -226,6 +227,7 @@ function RootRouteBranch() {
       {isElectron ? <DesktopHostRequestNotice /> : null}
       <AddProjectToMachineDialogHost />
       <UseInAnotherAppDialogHost />
+      <VoiceAwayHost />
       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
     </>
   );

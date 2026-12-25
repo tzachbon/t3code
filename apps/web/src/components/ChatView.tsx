@@ -479,6 +479,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { observeResize } from "~/lib/observeResize";
+import { VoiceDock } from "~/voiceChat/VoiceDock";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
@@ -4074,6 +4075,7 @@ export default function ChatView(props: ChatViewProps) {
     return embedded ? null : <NoActiveThreadState />;
   }
 
+  const voiceOffered = isServerThread && !isProviderSubagent && !poppedOut && canOperateThread;
   const rightPanelContent = activeThreadRef ? (
     <ThreadRightPanelSurfaceContent
       surface={renderedRightPanelSurface}
@@ -4441,6 +4443,13 @@ export default function ChatView(props: ChatViewProps) {
                   onScrollToEnd={() => scrollToEnd(true)}
                 />
               )}
+              {voiceOffered ? (
+                <VoiceDock
+                  threadRef={routeThreadRef}
+                  bottom={composerTimelineInset}
+                  main={!embedded}
+                />
+              ) : null}
             </div>
 
             <div
@@ -4599,6 +4608,7 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
+                                voiceOffered={voiceOffered}
                                 bannerItems={
                                   isDraftHeroState || composerBannerItems.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS

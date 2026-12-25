@@ -13099,5 +13099,21 @@
   "bb1270b2126e33f3": ["Em ", ["count"], " ambientes"],
   "7411bdeb7cecff5d": ["Desconectar todos os outros clientes em ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Desconectar todos os outros clientes em ", ["count"], " ambientes?"],
-  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."]
+  "5effc6199cade99e": ["Os vínculos de outras máquinas param de funcionar: ", ["machines"], "."],
+  "ef84de1d6d09d9da": "Silenciado",
+  "cc542f625db37f50": "Encerrar chamada",
+  "edd5c71b41681e66": "Falar com este chat",
+  "af5c6878a8300d5d": "Ouvindo",
+  "8bb5061027625d17": "Trabalhando",
+  "bd47701421077792": "Falando",
+  "c4b8966a65f33032": "Seu microfone não está disponível",
+  "ca8600a4c7516a40": "A voz precisa do Node.js e do Codex neste PC",
+  "46df3705a08ef0ea": "O Codex não conseguiu iniciar a chamada",
+  "7eadce3a79392548": "A chamada caiu",
+  "8ad0cf5c2c5841ed": "Chamada de voz",
+  "7777229329a92acb": "Silenciar microfone",
+  "077f9ec884e17e9e": "Ativar microfone",
+  "7d0cc79b80aded45": "Silenciar a voz do agente",
+  "b9211575fd701440": "Ativar a voz do agente",
+  "4ab4c43cce10210b": "Mover a chamada com as teclas de seta"
 }

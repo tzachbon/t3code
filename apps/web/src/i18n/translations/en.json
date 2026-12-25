@@ -12605,5 +12605,21 @@
   "bb1270b2126e33f3": ["On ", ["count"], " environments"],
   "7411bdeb7cecff5d": ["Sign out all other clients on ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Sign out all other clients on ", ["count"], " environments?"],
-  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."]
+  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."],
+  "ef84de1d6d09d9da": "Muted",
+  "cc542f625db37f50": "End call",
+  "edd5c71b41681e66": "Talk to this chat",
+  "af5c6878a8300d5d": "Listening",
+  "8bb5061027625d17": "Working",
+  "bd47701421077792": "Speaking",
+  "c4b8966a65f33032": "Your microphone isn’t available",
+  "ca8600a4c7516a40": "Voice needs Node.js and Codex on this PC",
+  "46df3705a08ef0ea": "Codex couldn’t start the call",
+  "7eadce3a79392548": "The call was cut off",
+  "8ad0cf5c2c5841ed": "Voice call",
+  "7777229329a92acb": "Mute microphone",
+  "077f9ec884e17e9e": "Unmute microphone",
+  "7d0cc79b80aded45": "Mute agent’s voice",
+  "b9211575fd701440": "Unmute agent’s voice",
+  "4ab4c43cce10210b": "Move the call with the arrow keys"
 }

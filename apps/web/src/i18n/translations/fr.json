@@ -13198,5 +13198,21 @@
   "bb1270b2126e33f3": ["Sur ", ["count"], " environnements"],
   "7411bdeb7cecff5d": ["Déconnecter tous les autres clients sur ", ["environment"], " ?"],
   "a3ba97233cdeb61c": ["Déconnecter tous les autres clients sur ", ["count"], " environnements ?"],
-  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."]
+  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."],
+  "ef84de1d6d09d9da": "Micro coupé",
+  "cc542f625db37f50": "Terminer l’appel",
+  "edd5c71b41681e66": "Parler à ce chat",
+  "af5c6878a8300d5d": "À l’écoute",
+  "8bb5061027625d17": "Au travail",
+  "bd47701421077792": "Parle",
+  "c4b8966a65f33032": "Votre micro n’est pas disponible",
+  "ca8600a4c7516a40": "La voix nécessite Node.js et Codex sur ce PC",
+  "46df3705a08ef0ea": "Codex n’a pas pu démarrer l’appel",
+  "7eadce3a79392548": "L’appel a été coupé",
+  "8ad0cf5c2c5841ed": "Appel vocal",
+  "7777229329a92acb": "Couper le micro",
+  "077f9ec884e17e9e": "Réactiver le micro",
+  "7d0cc79b80aded45": "Couper la voix de l’agent",
+  "b9211575fd701440": "Réactiver la voix de l’agent",
+  "4ab4c43cce10210b": "Déplacer l’appel avec les touches fléchées"
 }
