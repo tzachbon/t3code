@@ -1,0 +1,6 @@
+{
+  "title": "Voice Call",
+  "description": "Talk to any chat out loud. That chat's own agent, Codex or Claude, does the work, and the voice tells you when it's done. Needs a Codex CLI signed in with ChatGPT. Desktop only.",
+  "slug": "voice-call",
+  "kind": "component"
+}

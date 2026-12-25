@@ -23842,5 +23842,21 @@
   "db7510b9fd01d062": "Überschreibungen",
   "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
-  "d474542c17ada902": "Überschreibung hinzufügen"
+  "d474542c17ada902": "Überschreibung hinzufügen",
+  "ef84de1d6d09d9da": "Stummgeschaltet",
+  "cc542f625db37f50": "Anruf beenden",
+  "edd5c71b41681e66": "Mit diesem Chat sprechen",
+  "af5c6878a8300d5d": "Hört zu",
+  "8bb5061027625d17": "Arbeitet",
+  "bd47701421077792": "Spricht",
+  "c4b8966a65f33032": "Dein Mikrofon ist nicht verfügbar",
+  "ca8600a4c7516a40": "Sprache benötigt Node.js und Codex auf diesem PC",
+  "46df3705a08ef0ea": "Codex konnte den Anruf nicht starten",
+  "7eadce3a79392548": "Der Anruf wurde unterbrochen",
+  "8ad0cf5c2c5841ed": "Sprachanruf",
+  "7777229329a92acb": "Mikrofon stummschalten",
+  "077f9ec884e17e9e": "Mikrofon einschalten",
+  "7d0cc79b80aded45": "Stimme des Agenten stummschalten",
+  "b9211575fd701440": "Stimme des Agenten einschalten",
+  "4ab4c43cce10210b": "Anruf mit den Pfeiltasten verschieben"
 }

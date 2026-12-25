@@ -25474,5 +25474,21 @@
   "db7510b9fd01d062": "Nadpisania",
   "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
-  "d474542c17ada902": "Dodaj nadpisanie"
+  "d474542c17ada902": "Dodaj nadpisanie",
+  "ef84de1d6d09d9da": "Wyciszono",
+  "cc542f625db37f50": "Zakończ rozmowę",
+  "edd5c71b41681e66": "Porozmawiaj z tym czatem",
+  "af5c6878a8300d5d": "Słucham",
+  "8bb5061027625d17": "Pracuję",
+  "bd47701421077792": "Mówię",
+  "c4b8966a65f33032": "Mikrofon jest niedostępny",
+  "ca8600a4c7516a40": "Rozmowa głosowa wymaga Node.js i Codex na tym komputerze",
+  "46df3705a08ef0ea": "Codex nie mógł rozpocząć rozmowy",
+  "7eadce3a79392548": "Rozmowa została przerwana",
+  "8ad0cf5c2c5841ed": "Rozmowa głosowa",
+  "7777229329a92acb": "Wycisz mikrofon",
+  "077f9ec884e17e9e": "Włącz mikrofon",
+  "7d0cc79b80aded45": "Wycisz głos agenta",
+  "b9211575fd701440": "Włącz głos agenta",
+  "4ab4c43cce10210b": "Przesuń rozmowę klawiszami strzałek"
 }
