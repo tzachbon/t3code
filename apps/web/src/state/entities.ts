@@ -2,7 +2,7 @@ import type * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import { msg } from "gt-react";
-import { delegatedChildIsWorking } from "@t3tools/client-runtime/state/models";
+import { delegatedChildIsWorking, presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
@@ -17,6 +17,7 @@ import {
   EMPTY_THREAD_HISTORY_META,
   type EnvironmentThreadStatus,
   type ThreadHistoryMeta,
+  threadFamilyRowsMissingFromShell,
   type ThreadSyncError,
 } from "@t3tools/client-runtime/state/threads";
 import {
@@ -24,6 +25,7 @@ import {
   parseThreadKey,
   threadKey,
 } from "@t3tools/client-runtime/state/entities";
+import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, NodeId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ThreadIssueLink } from "@t3tools/contracts/issue";
@@ -34,6 +36,7 @@ import type {
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentProjects } from "./projects";
@@ -43,6 +46,7 @@ import { environmentServerConfigsAtom, serverEnvironment } from "./server";
 import {
   allEnvironmentProjectSnapshotsReadyAtom,
   allEnvironmentShellsBootstrappedAtom,
+  environmentShell,
 } from "./shell";
 import { environmentThreadDetails, environmentThreadShells, threadFamilies } from "./threads";
 import { waitForAtomValue } from "./waitForAtomValue";
@@ -172,6 +176,11 @@ export function useAnyEnvironmentHiding(): boolean {
 /** Keys of threads the tag filter hides from display, by `threadKey`. */
 export function useHiddenThreadKeys(): ReadonlySet<string> {
   return useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
+}
+
+/** Every thread shell, those the tag filter hides included. */
+export function useThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(environmentThreadShells.threadShellsAtom);
 }
 
 /** Thread shells minus those the tag filter hides, for lists that show threads to the user. */
@@ -786,6 +795,70 @@ export function useThreadHasSubagents(ref: ScopedThreadRef | null): boolean {
   return useAtomValue(
     ref === null ? NO_SUBAGENTS_ATOM : threadHasSubagentsAtomFamily(threadKey(ref)),
   );
+}
+
+// A family row keeps one presentation, so an unchanged family keeps its array.
+const presentedFamilyRows = new WeakMap<OrchestrationV2ThreadShell, EnvironmentThreadShell>();
+const presentFamilyRow = (environmentId: EnvironmentId, thread: OrchestrationV2ThreadShell) => {
+  const presented = presentedFamilyRows.get(thread) ?? presentThreadShell(environmentId, thread);
+  presentedFamilyRows.set(thread, presented);
+  return presented;
+};
+
+export const childThreadFamilyAtomFamily = Atom.family((key: string) => {
+  const ref = parseThreadKey(key);
+  let previous: ReadonlyArray<EnvironmentThreadShell> = [];
+  return Atom.make((get) => {
+    const threads = get(environmentThreadShells.environmentThreadsAtom(ref.environmentId));
+    const rootId =
+      threads.find((thread) => thread.id === ref.threadId)?.lineage.rootThreadId ?? ref.threadId;
+    const family = selectEnvironmentQueryData(
+      get(threadFamilies.familyAtom(ref.environmentId, ref.threadId)),
+    );
+    const shell = AsyncResult.getOrElse(
+      get(environmentShell.stateAtom(ref.environmentId)),
+      () => null,
+    );
+    const isChild = ({ lineage }: OrchestrationV2ThreadShell) =>
+      lineage.relationshipToParent === "subagent" || lineage.sideChat === true;
+    const inShell = threads.filter((thread) => thread.lineage.rootThreadId === rootId);
+    const live = inShell.filter(isChild).map(
+      (thread) =>
+        get(
+          environmentThreadShells.quietThreadShellAtom({
+            environmentId: ref.environmentId,
+            threadId: thread.id,
+          }),
+        ) ?? presentFamilyRow(ref.environmentId, thread),
+    );
+    const finished =
+      family === null || shell === null
+        ? []
+        : threadFamilyRowsMissingFromShell({
+            shellThreads: inShell,
+            families: [family],
+            removedAt: shell.removedAt,
+          })
+            .filter(isChild)
+            .map((thread) => presentFamilyRow(ref.environmentId, thread));
+    const next = [...live, ...finished];
+    if (arrayElementsEqual(previous, next)) return previous;
+    previous = next;
+    return next;
+  }).pipe(Atom.withLabel(`web-child-thread-family:${key}`));
+});
+
+/**
+ * Every side chat and subagent in a thread's family, finished subagents included. The shell leaves
+ * those out, so this reads the family once per connection. The rows stay out of the shared thread
+ * list.
+ */
+export function useChildThreadFamily(ref: ScopedThreadRef): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(childThreadFamilyAtomFamily(threadKey(ref)));
+}
+
+export function readChildThreadFamily(ref: ScopedThreadRef): ReadonlyArray<EnvironmentThreadShell> {
+  return appAtomRegistry.get(childThreadFamilyAtomFamily(threadKey(ref)));
 }
 
 const EMPTY_NODE_ID_SET: ReadonlySet<NodeId> = new Set();

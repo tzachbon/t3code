@@ -219,6 +219,17 @@ export function useSidebarOutlines(input: {
         : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
     );
   };
+  const setGroupsCollapsed = (groupIds: ReadonlySet<string>, collapse: boolean) => {
+    const above = [...groupIds];
+    const parked = above.flatMap((id) => [collapseKey("snoozed", id), collapseKey("settled", id)]);
+    // A saved key means the opposite in Snoozed and Settled, whose groups start collapsed.
+    const [add, drop] = collapse ? [above, new Set(parked)] : [parked, new Set(above)];
+    setStored((ids) =>
+      [...ids.filter((id) => !drop.has(id) && !add.includes(id)), ...add].slice(
+        -MAX_COLLAPSED_GROUPS,
+      ),
+    );
+  };
   const outlines = sidebarOutlines(
     input.sections,
     new Set(stored),
@@ -236,6 +247,7 @@ export function useSidebarOutlines(input: {
       [...outlines.values()].map((outline) => [outline.group.id, outline]),
     ),
     toggleGroup,
+    setGroupsCollapsed,
     // A collapsed group still shows the open thread's row, so settling it finds the thread after it.
     orderedThreadKeys: threadKeys.filter(
       (key) => key === routeKey || !outlines.get(key)?.collapsed,

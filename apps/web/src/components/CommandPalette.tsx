@@ -81,6 +81,7 @@ import {
   RotateCcwIcon,
   SettingsIcon,
   MonitorIcon,
+  NetworkIcon,
   PinIcon,
   PinOffIcon,
   PlugIcon,
@@ -1880,6 +1881,16 @@ function OpenCommandPaletteDialog(props: {
         useRightPanelStore.getState().open(threadRef, "subagents");
       },
     });
+    actionItems.push({
+      kind: "action",
+      value: "action:open-workflows",
+      searchTerms: ["workflow", "graph", "swarm", "srulik", "runs", "steps"],
+      title: gt`Show workflows for this chat`,
+      icon: <NetworkIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useRightPanelStore.getState().open(threadRef, "workflows");
+      },
+    });
   }
 
   if (activeThread !== null && canShareActiveThreadWithGuest) {
@@ -2113,6 +2124,17 @@ function OpenCommandPaletteDialog(props: {
             ? paletteRouteTarget.threadRef.environmentId
             : null),
       );
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:workflow-overview",
+    searchTerms: ["workflows", "runs", "graphs", "srulik", "swarm", "all"],
+    title: gt`Workflow overview`,
+    icon: <NetworkIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/workflows", search: { view: "graphs" } });
     },
   });
 

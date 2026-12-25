@@ -194,6 +194,7 @@ import {
 } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { useLocation, useNavigate } from "@tanstack/react-router";
+import { buildThreadRouteParams } from "../threadRoutes";
 import {
   assistantCitationFromLocation,
   selectAssistantCitationHref,
@@ -3007,13 +3008,21 @@ export default function ChatView(props: ChatViewProps) {
   const originLink = (() => {
     if (origin === null) return null;
     if (origin.kind === "workflow") {
-      const { environmentId: env, runId: run, workflow, step } = origin.run;
+      const { workflow, step } = origin.run;
       const title = `${workflow} · ${step}`;
       return {
         kind: origin.kind,
         title,
         description: gt`Open workflow run: ${{ title }}`,
-        open: (): void => void navigate({ to: "/workflows", search: { env, run } }),
+        open: (): void => {
+          useRightPanelStore.getState().open(routeThreadRef, "workflows");
+          if (embedded) {
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(routeThreadRef),
+            });
+          }
+        },
       };
     }
     const { ref } = origin;
