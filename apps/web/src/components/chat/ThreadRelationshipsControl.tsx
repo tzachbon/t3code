@@ -56,6 +56,7 @@ import {
   GitForkIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
+  NetworkIcon,
   PanelRightIcon,
   PlusIcon,
   SquareIcon,
@@ -1225,8 +1226,23 @@ export function ThreadRelationshipsPanel(props: {
           }
           data-thread-relationships-panel
           actions={
-            hasSubagents || canDetach ? (
+            hasSubagents || canDetach || related.length > 0 || delegatedFrom !== undefined ? (
               <div className="flex items-center gap-0.5">
+                <SharedTooltipTrigger
+                  render={
+                    <ThreadDetailsControl
+                      size="icon-xs"
+                      variant="ghost"
+                      part="icon"
+                      aria-label={gt`Open workflows for this chat`}
+                      onClick={() => useRightPanelStore.getState().open(ref, "workflows")}
+                    />
+                  }
+                  label={gt`Open workflows for this chat`}
+                  side="left"
+                >
+                  <NetworkIcon className="size-3.5" />
+                </SharedTooltipTrigger>
                 {hasSubagents ? (
                   <SharedTooltipTrigger
                     render={

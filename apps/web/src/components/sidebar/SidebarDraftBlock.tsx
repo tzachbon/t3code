@@ -244,7 +244,6 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
           style={{ "--sidebar-card-height": props.cardHeight } as CSSProperties}
         >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
-            <SquarePenIcon aria-hidden className={draftPenClassName} />
             {props.project ? (
               <ProjectFavicon
                 project={props.project}
@@ -260,10 +259,18 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             </span>
             <span
               className={cn(
-                "ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end",
+                "relative ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end",
                 props.jumpLabel && JUMP_HINT_SLOT_CLASS_NAME,
               )}
             >
+              {/* On hover, Discard draft takes its place. */}
+              <SquarePenIcon
+                aria-hidden
+                className={cn(
+                  draftPenClassName,
+                  "pointer-events-none absolute end-1 transition-opacity group-hover/sidebar-row:opacity-0 group-has-[:focus-visible]/sidebar-row:opacity-0",
+                )}
+              />
               <SharedTooltipTrigger
                 render={
                   <button

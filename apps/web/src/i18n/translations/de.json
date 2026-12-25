@@ -23842,5 +23842,41 @@
   "db7510b9fd01d062": "Überschreibungen",
   "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
-  "d474542c17ada902": "Überschreibung hinzufügen"
+  "d474542c17ada902": "Überschreibung hinzufügen",
+  "62b21aa03339236f": "Alle einklappen",
+  "b9f013faa0494d8b": "Alle ausklappen",
+  "e4e1267f9fe51c83": [
+    "Nebenchats und Subagenten von ",
+    [
+      "title"
+    ]
+  ],
+  "4af26deafc330aa9": [
+    [
+      "count"
+    ],
+    " erledigt"
+  ],
+  "eeb419d8239a42b2": "Benötigt",
+  "4a9fcd4a456ad1d0": "Workflow-Graph",
+  "08ccce1a7f46af19": "Zeitleiste",
+  "c0632754a7f9a225": [
+    "Runde ",
+    [
+      "round"
+    ]
+  ],
+  "11a6fb43b76afea1": "Parallel",
+  "cde0eb08a9da18cf": "Geordnet",
+  "4db70716a7e2492a": "Schrittdetails",
+  "bf0d72f1d1aae1e4": "Details schließen",
+  "f64798699226d3ec": "Liefert an",
+  "60b8d975e1350c32": "Agenten-Thread öffnen",
+  "96439a3a75995e9c": "Ausführungsreihenfolge",
+  "1a87d7b053afe2d9": "Abhängigkeiten",
+  "aec7232909cbdd7d": "Graph vergrößern",
+  "1165e8fad8e3e91d": "Workflows durchsuchen",
+  "05fac5d02583f029": "Letzte Aktivität",
+  "26be22ed9a455bc7": "Keine passenden Workflows",
+  "323fc526e0ca471b": "Alle Nebenchats erledigen"
 }

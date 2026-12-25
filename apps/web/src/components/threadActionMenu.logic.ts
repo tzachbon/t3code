@@ -14,6 +14,7 @@ export type ThreadActionMenuId =
   | "unpin"
   | "settle"
   | "unsettle"
+  | "settle-side-chats"
   | "auto-settle"
   | "auto-settle:enabled"
   | "auto-settle:disabled"
@@ -153,6 +154,8 @@ export type SidebarThreadMenuState = Omit<
   "canFind" | "autoSettleEnabled" | "groups" | "supports"
 > & {
   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
+  /** Side chats of this thread that are not settled yet. */
+  readonly openSideChatCount?: number;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
 };
@@ -199,6 +202,7 @@ export function isThreadTriageAction(action: string): boolean {
   return (
     action === "settle" ||
     action === "unsettle" ||
+    action === "settle-side-chats" ||
     action === "snooze" ||
     action === "unsnooze" ||
     action.startsWith("snooze:")
@@ -410,6 +414,15 @@ export function buildSidebarThreadMenuItems(
                 id: "settle" as const,
                 label: resolve(msg({ context: "verb, settle the thread" })`Settle`),
               },
+          ...(state.openSideChatCount
+            ? [
+                {
+                  id: "settle-side-chats" as const,
+                  label: resolve(msg("Settle all side chats")),
+                  detail: String(state.openSideChatCount),
+                },
+              ]
+            : []),
         ]
       : []),
     ...(state.hasCompletedRun && !state.isRunning

@@ -1213,10 +1213,13 @@ export default function ChatView(props: ChatViewProps) {
         title: `${workflowRun.workflow} · ${workflowRun.step}`,
         relation: { label: gt`Step of the workflow run`, actionLabel: gt`Open run` },
         open: (): void => {
-          void navigate({
-            to: "/workflows",
-            search: { env: workflowRun.environmentId, run: workflowRun.runId },
-          });
+          useRightPanelStore.getState().open(routeThreadRef, "workflows");
+          if (embedded) {
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(routeThreadRef),
+            });
+          }
         },
       };
     }

@@ -23780,5 +23780,41 @@
   "db7510b9fd01d062": "Substituições",
   "4b0d04596075e4c8": "Todos os repositórios usam a conta padrão. Adicione uma substituição para usar outro login em um proprietário ou repositório.",
   "1c62629150f90c20": "Todos os repositórios deste proprietário",
-  "d474542c17ada902": "Adicionar substituição"
+  "d474542c17ada902": "Adicionar substituição",
+  "62b21aa03339236f": "Recolher tudo",
+  "b9f013faa0494d8b": "Expandir tudo",
+  "e4e1267f9fe51c83": [
+    "Chats paralelos e subagentes de ",
+    [
+      "title"
+    ]
+  ],
+  "4af26deafc330aa9": [
+    "Concluídos: ",
+    [
+      "count"
+    ]
+  ],
+  "eeb419d8239a42b2": "Requer",
+  "4a9fcd4a456ad1d0": "Grafo do fluxo de trabalho",
+  "08ccce1a7f46af19": "Linha do tempo",
+  "c0632754a7f9a225": [
+    "Rodada ",
+    [
+      "round"
+    ]
+  ],
+  "11a6fb43b76afea1": "Em paralelo",
+  "cde0eb08a9da18cf": "Em ordem",
+  "4db70716a7e2492a": "Detalhes da etapa",
+  "bf0d72f1d1aae1e4": "Fechar detalhes",
+  "f64798699226d3ec": "Alimenta",
+  "60b8d975e1350c32": "Abrir conversa do agente",
+  "96439a3a75995e9c": "Ordem de execução",
+  "1a87d7b053afe2d9": "Dependências",
+  "aec7232909cbdd7d": "Expandir grafo",
+  "1165e8fad8e3e91d": "Pesquisar fluxos de trabalho",
+  "05fac5d02583f029": "Atividade recente",
+  "26be22ed9a455bc7": "Nenhum fluxo correspondente",
+  "323fc526e0ca471b": "Concluir todos os chats paralelos"
 }

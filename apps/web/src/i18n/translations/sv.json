@@ -23604,5 +23604,41 @@
   "db7510b9fd01d062": "Åsidosättningar",
   "4b0d04596075e4c8": "Alla repon använder standardkontot. Lägg till en åsidosättning för att använda en annan inloggning för en ägare eller ett repo.",
   "1c62629150f90c20": "Alla repon som ägaren har",
-  "d474542c17ada902": "Lägg till åsidosättning"
+  "d474542c17ada902": "Lägg till åsidosättning",
+  "62b21aa03339236f": "Fäll ihop alla",
+  "b9f013faa0494d8b": "Fäll ut alla",
+  "e4e1267f9fe51c83": [
+    "Sidochattar och subagenter till ",
+    [
+      "title"
+    ]
+  ],
+  "4af26deafc330aa9": [
+    [
+      "count"
+    ],
+    " klara"
+  ],
+  "eeb419d8239a42b2": "Kräver",
+  "4a9fcd4a456ad1d0": "Arbetsflödesgraf",
+  "08ccce1a7f46af19": "Tidslinje",
+  "c0632754a7f9a225": [
+    "Omgång ",
+    [
+      "round"
+    ]
+  ],
+  "11a6fb43b76afea1": "Parallellt",
+  "cde0eb08a9da18cf": "I ordning",
+  "4db70716a7e2492a": "Stegdetaljer",
+  "bf0d72f1d1aae1e4": "Stäng detaljer",
+  "f64798699226d3ec": "Skickar till",
+  "60b8d975e1350c32": "Öppna agenttråden",
+  "96439a3a75995e9c": "Körordning",
+  "1a87d7b053afe2d9": "Beroenden",
+  "aec7232909cbdd7d": "Förstora graf",
+  "1165e8fad8e3e91d": "Sök arbetsflöden",
+  "05fac5d02583f029": "Senaste aktivitet",
+  "26be22ed9a455bc7": "Inga matchande arbetsflöden",
+  "323fc526e0ca471b": "Markera alla sidochattar som klara"
 }

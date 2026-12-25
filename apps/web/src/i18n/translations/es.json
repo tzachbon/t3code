@@ -23771,5 +23771,41 @@
   "db7510b9fd01d062": "Anulaciones",
   "4b0d04596075e4c8": "Todos los repositorios usan la cuenta predeterminada. Añade una anulación para usar otro inicio de sesión en un propietario o repositorio.",
   "1c62629150f90c20": "Todos los repositorios de este propietario",
-  "d474542c17ada902": "Añadir anulación"
+  "d474542c17ada902": "Añadir anulación",
+  "62b21aa03339236f": "Contraer todo",
+  "b9f013faa0494d8b": "Expandir todo",
+  "e4e1267f9fe51c83": [
+    "Chats laterales y subagentes de ",
+    [
+      "title"
+    ]
+  ],
+  "4af26deafc330aa9": [
+    "Resueltos: ",
+    [
+      "count"
+    ]
+  ],
+  "eeb419d8239a42b2": "Requiere",
+  "4a9fcd4a456ad1d0": "Grafo del flujo de trabajo",
+  "08ccce1a7f46af19": "Cronología",
+  "c0632754a7f9a225": [
+    "Ronda ",
+    [
+      "round"
+    ]
+  ],
+  "11a6fb43b76afea1": "En paralelo",
+  "cde0eb08a9da18cf": "En orden",
+  "4db70716a7e2492a": "Detalles del paso",
+  "bf0d72f1d1aae1e4": "Cerrar detalles",
+  "f64798699226d3ec": "Alimenta a",
+  "60b8d975e1350c32": "Abrir hilo del agente",
+  "96439a3a75995e9c": "Orden de ejecución",
+  "1a87d7b053afe2d9": "Dependencias",
+  "aec7232909cbdd7d": "Ampliar grafo",
+  "1165e8fad8e3e91d": "Buscar flujos de trabajo",
+  "05fac5d02583f029": "Actividad reciente",
+  "26be22ed9a455bc7": "No hay flujos coincidentes",
+  "323fc526e0ca471b": "Resolver todos los chats laterales"
 }

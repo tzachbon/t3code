@@ -1,5 +1,11 @@
 import { useGT } from "gt-react";
-import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import {
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
+  SearchIcon,
+  SquarePenIcon,
+  XIcon,
+} from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -17,6 +23,8 @@ import { textDirection } from "~/textDirection";
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
   projectScope: ReactNode;
+  /** Opens or closes every section, group and agent. */
+  onExpandAll: (expanded: boolean) => void;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -36,6 +44,7 @@ export interface SidebarThreadHeaderProps {
 export function SidebarThreadHeader({
   hasProjects,
   projectScope,
+  onExpandAll,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -103,6 +112,17 @@ export function SidebarThreadHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
+        {/* Search results have nothing to fold, and a narrow sidebar needs the room for the query. */}
+        {isSearching ? null : (
+          <>
+            <SidebarHeaderIconButton label={gt`Collapse all`} onClick={() => onExpandAll(false)}>
+              <ChevronsDownUpIcon />
+            </SidebarHeaderIconButton>
+            <SidebarHeaderIconButton label={gt`Expand all`} onClick={() => onExpandAll(true)}>
+              <ChevronsUpDownIcon />
+            </SidebarHeaderIconButton>
+          </>
+        )}
         {hasProjects ? projectScope : null}
         <SidebarHeaderIconButton
           label={gt`New thread`}

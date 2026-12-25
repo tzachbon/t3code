@@ -58,6 +58,7 @@ import {
   TerminalSquare,
   Volume2Icon,
   VolumeOffIcon,
+  NetworkIcon,
   WorkflowIcon,
 } from "lucide-react";
 import {
@@ -683,6 +684,8 @@ function surfaceTitle(
       return resolve(msg("Linked items"));
     case "subagents":
       return resolve(msg("Subagents"));
+    case "workflows":
+      return resolve(msg("Workflows"));
     case "issue":
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
@@ -806,6 +809,8 @@ function SurfaceIcon({
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
     case "linked-thread":
       return <MessagesSquare className="size-3 shrink-0" />;
+    case "workflows":
+      return <NetworkIcon className="size-3 shrink-0" />;
     case "workflow-run":
       return <WorkflowIcon className="size-3 shrink-0" />;
     case "device":

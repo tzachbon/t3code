@@ -25474,5 +25474,41 @@
   "db7510b9fd01d062": "Nadpisania",
   "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
-  "d474542c17ada902": "Dodaj nadpisanie"
+  "d474542c17ada902": "Dodaj nadpisanie",
+  "62b21aa03339236f": "Zwiń wszystko",
+  "b9f013faa0494d8b": "Rozwiń wszystko",
+  "e4e1267f9fe51c83": [
+    "Rozmowy boczne i subagenci wątku ",
+    [
+      "title"
+    ]
+  ],
+  "4af26deafc330aa9": [
+    "Dokończone: ",
+    [
+      "count"
+    ]
+  ],
+  "eeb419d8239a42b2": "Wymaga",
+  "4a9fcd4a456ad1d0": "Graf przepływu pracy",
+  "08ccce1a7f46af19": "Oś czasu",
+  "c0632754a7f9a225": [
+    "Runda ",
+    [
+      "round"
+    ]
+  ],
+  "11a6fb43b76afea1": "Równolegle",
+  "cde0eb08a9da18cf": "Po kolei",
+  "4db70716a7e2492a": "Szczegóły kroku",
+  "bf0d72f1d1aae1e4": "Zamknij szczegóły",
+  "f64798699226d3ec": "Przekazuje do",
+  "60b8d975e1350c32": "Otwórz wątek agenta",
+  "96439a3a75995e9c": "Kolejność wykonywania",
+  "1a87d7b053afe2d9": "Zależności",
+  "aec7232909cbdd7d": "Powiększ graf",
+  "1165e8fad8e3e91d": "Szukaj przepływów pracy",
+  "05fac5d02583f029": "Ostatnia aktywność",
+  "26be22ed9a455bc7": "Brak pasujących przepływów pracy",
+  "323fc526e0ca471b": "Dokończ wszystkie czaty boczne"
 }
