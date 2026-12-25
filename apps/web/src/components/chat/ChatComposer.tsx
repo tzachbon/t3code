@@ -5351,7 +5351,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
                     {props.voiceOffered && activeThread ? (
-                      <VoiceButton threadRef={routeThreadRef} title={activeThread.title} />
+                      <VoiceButton
+                        target={{ ref: routeThreadRef, title: activeThread.title, draftId }}
+                      />
                     ) : null}
                     {speechControls}
                     <VoiceInputSetup

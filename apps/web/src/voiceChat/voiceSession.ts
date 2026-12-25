@@ -8,29 +8,44 @@ import {
   squashAtomCommandFailure,
   type AtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   AuthTerminalOperateScope,
   type EnvironmentId,
+  isOrchestrationV2WorkActive,
+  type ModelSelection,
+  type OrchestrationV2ThreadProjection,
+  type ProjectId,
   type ProviderInstanceId,
   type ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { create } from "zustand";
 
+import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isElectron } from "../env";
 import { newMessageId, randomUUID } from "../lib/utils";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { chooseRecordingMicrophone } from "../speech/browserMicrophones";
 import { requestMicrophone } from "../speech/requestMicrophone";
+import { readProject } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { serverEnvironment } from "../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { terminalEnvironment } from "../state/terminal";
-import { environmentThreadDetails, threadEnvironment } from "../state/threads";
+import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  threadEnvironment,
+} from "../state/threads";
 import {
   CONNECTING_CALL,
   startVoiceCall,
@@ -139,28 +154,169 @@ async function openRelay(
   }
 }
 
-function chatFor(ref: ScopedThreadRef, title: string): VoiceChat {
-  const atom = environmentThreadDetails.stateAtom(ref);
-  const thread = () => Option.getOrNull(appAtomRegistry.get(atom).data);
+/** The chat a call is started in. */
+export interface VoiceTarget {
+  readonly ref: ScopedThreadRef;
+  readonly title: string;
+  /** Set for a new chat, which has no thread until its first message. */
+  readonly draftId: DraftId | null;
+}
+
+/** What only the open message box of a new chat knows. */
+interface VoiceDraft {
+  /** Sends the chat's first message, the way its Send button does. Text already typed stays. */
+  readonly start: (text: string) => Promise<void>;
+  readonly model: () => ModelSelection | null;
+}
+
+const drafts = new Map<DraftId, VoiceDraft>();
+
+export function registerVoiceDraft(draftId: DraftId, draft: VoiceDraft) {
+  drafts.set(draftId, draft);
+  return () => {
+    if (drafts.get(draftId) === draft) drafts.delete(draftId);
+  };
+}
+
+function describeAgent(environmentId: EnvironmentId, selection: ModelSelection | null) {
+  const provider =
+    selection &&
+    appAtomRegistry
+      .get(serverEnvironment.configValueAtom(environmentId))
+      ?.providers.find((candidate) => candidate.instanceId === selection.instanceId);
+  if (!selection || !provider) return "the agent chosen in the message box";
+  const model = provider.models.find((candidate) => candidate.slug === selection.model);
+  return `${resolveProviderInstanceDisplayName(provider)}, model ${model?.name ?? selection.model}`;
+}
+
+function projectTitle(environmentId: EnvironmentId, projectId: ProjectId) {
+  const project = readProject(scopeProjectRef(environmentId, projectId));
+  return project === null || project.isScratch ? null : project.title;
+}
+
+const ACTIVITY_STEPS = 6;
+const shorten = (text: string) => {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > 160 ? `${line.slice(0, 160)}…` : line;
+};
+
+/** The newest run in a few lines. Leaves out command lines, which can hold secrets. */
+export function describeActivity(
+  chat: Pick<
+    OrchestrationV2ThreadProjection,
+    "runs" | "plans" | "subagents" | "turnItems" | "runtimeRequests"
+  >,
+): ReadonlyArray<string> {
+  const runId = chat.runs.at(-1)?.id;
+  if (runId === undefined) return [];
+  const waiting = new Set(
+    chat.runtimeRequests.flatMap(({ id, status }) => (status === "pending" ? [id] : [])),
+  );
+  const plan = chat.plans.findLast(
+    (entry) => entry.kind === "todo_list" && (entry.reportedByRunId ?? entry.runId) === runId,
+  );
+  const steps = chat.turnItems.flatMap((item) => {
+    if (item.runId !== runId) return [];
+    switch (item.type) {
+      case "file_change":
+        return [`Edited ${item.fileName}`];
+      case "command_execution":
+        return [
+          `Ran ${item.description ?? `a command (${item.input.trim().split(/\s/, 1)[0]?.slice(0, 40)})`}${isOrchestrationV2WorkActive(item.status) ? ", still running" : item.status === "failed" ? ", which failed" : ""}`,
+        ];
+      default:
+        return [];
+    }
+  });
+  return [
+    ...chat.turnItems.flatMap((item) =>
+      item.type === "user_input_request" && waiting.has(item.requestId)
+        ? item.questions.map(({ question }) => `Question on screen: ${question}`)
+        : [],
+    ),
+    ...(plan?.kind === "todo_list"
+      ? plan.steps.slice(0, 12).map((step) => `Plan, ${step.status}: ${step.text}`)
+      : []),
+    ...chat.subagents
+      .filter((agent) => isOrchestrationV2WorkActive(agent.status))
+      .slice(0, 6)
+      .map((agent) => `Helper at work: ${agent.title ?? agent.prompt}`),
+    ...steps.slice(-ACTIVITY_STEPS),
+  ].map(shorten);
+}
+
+function chatFor({ ref: startRef, title, draftId }: VoiceTarget) {
+  const draftSession = () =>
+    draftId === null ? null : useComposerDraftStore.getState().getDraftSession(draftId);
+  let ref = startRef;
+  /** A new chat keeps its draft until the first message, and can change machine before that. */
+  const currentRef = () => {
+    if (draftId === null) return ref;
+    const session = draftSession();
+    const next = session
+      ? scopeThreadRef(session.environmentId, session.threadId)
+      : (useComposerDraftStore.getState().getPromotedDraftRedirect(draftId) ?? ref);
+    if (scopedThreadKey(next) !== scopedThreadKey(ref)) ref = next;
+    return ref;
+  };
+  const refAtom = Atom.make((get) => {
+    if (draftId !== null)
+      get.addFinalizer(useComposerDraftStore.subscribe(() => get.setSelf(currentRef())));
+    return currentRef();
+  });
+  const atom = Atom.make((get) => {
+    const target = get(refAtom);
+    // Asking the server for a thread it does not have yet would fail for good.
+    if (draftId !== null && get(environmentThreadShells.threadShellAtom(target)) === null)
+      return null;
+    return Option.getOrNull(get(environmentThreadDetails.stateAtom(target)).data);
+  });
+  const thread = () => appAtomRegistry.get(atom);
+  const listeners = new Set<() => void>();
+  let starting = false;
+  const setStarting = (next: boolean) => {
+    starting = next;
+    listeners.forEach((listener) => listener());
+  };
   let source: ReturnType<typeof thread> = null;
-  let snapshot: VoiceChatSnapshot = {
-    title,
-    busy: false,
-    waitingFor: null,
-    ended: null,
-    messages: [],
+  let snapshot: VoiceChatSnapshot | null = null;
+  const readDraft = (): VoiceChatSnapshot => {
+    const session = draftSession();
+    return {
+      title,
+      agent: describeAgent(
+        currentRef().environmentId,
+        (draftId === null ? null : drafts.get(draftId)?.model()) ?? null,
+      ),
+      project: session ? projectTitle(session.environmentId, session.projectId) : null,
+      branch: session?.branch ?? null,
+      activity: [],
+      busy: starting,
+      waitingFor: null,
+      ended: null,
+      messages: [],
+    };
   };
   const read = () => {
     const current = thread();
     // A reconnect can empty the state for a moment; the last known chat stands meanwhile.
-    if (current === null || current === source) return snapshot;
+    if (current === null) return snapshot ?? readDraft();
+    // The first run can land a moment after its thread, and the work has already begun.
+    if (starting && current.runs.length === 0) return readDraft();
+    starting = false;
+    if (current === source && snapshot !== null) return snapshot;
     source = current;
     const pending = current.runtimeRequests.filter(
       (request) => request.status === "pending" && request.responseCapability.type === "live",
     );
     const lastRun = current.runs.at(-1)?.status;
+    const { environmentId } = currentRef();
     snapshot = {
       title: current.thread.title || title,
+      agent: describeAgent(environmentId, current.thread.modelSelection),
+      project: projectTitle(environmentId, current.thread.projectId),
+      branch: current.thread.branch,
+      activity: describeActivity(current),
       busy: current.runs.some((entry) => ACTIVE_RUN.has(entry.status)),
       waitingFor: pending.some((request) => request.kind === "user_input")
         ? "answer"
@@ -176,29 +332,67 @@ function chatFor(ref: ScopedThreadRef, title: string): VoiceChat {
     };
     return snapshot;
   };
-  return {
+  /** Settles once the new chat has its thread. */
+  const startDraft = async (id: DraftId, text: string) => {
+    if (starting) throw new Error("the chat is still starting, try again in a moment");
+    // ponytail: the first message needs the new chat on screen; send it detached if that annoys.
+    const draft = drafts.get(id);
+    if (!draft) throw new Error("the user must open the new chat again first");
+    setStarting(true);
+    const appeared = Promise.withResolvers<void>();
+    const stopWaiting = appAtomRegistry.subscribe(atom, (state) => {
+      if (state !== null) appeared.resolve();
+    });
+    const sent = draft.start(text).catch((cause: unknown) => {
+      setStarting(false);
+      throw cause;
+    });
+    await Promise.race([sent, appeared.promise]).finally(stopWaiting);
+    // Its thread is there, so a later problem shows in the chat.
+    sent.catch(() => {});
+  };
+  const chat: VoiceChat = {
     read,
-    subscribe: (listener) => appAtomRegistry.subscribe(atom, listener),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      const stop = appAtomRegistry.subscribe(atom, listener);
+      return () => {
+        listeners.delete(listener);
+        stop();
+      };
+    },
     send: async (text) => {
       const current = thread();
+      if (current === null && draftId !== null && draftSession() !== null)
+        return startDraft(draftId, text);
       if (current === null) throw new Error("the chat is not connected right now");
-      await run(threadEnvironment.startTurn, ref.environmentId, {
-        threadId: ref.threadId,
+      const target = currentRef();
+      await run(threadEnvironment.startTurn, target.environmentId, {
+        threadId: target.threadId,
         message: { messageId: newMessageId(), role: "user", text, attachments: [] },
         runtimeMode: current.thread.runtimeMode,
         interactionMode: current.thread.interactionMode,
       });
     },
-    stop: () => run(threadEnvironment.interruptTurn, ref.environmentId, { threadId: ref.threadId }),
+    stop: () => {
+      const target = currentRef();
+      return run(threadEnvironment.interruptTurn, target.environmentId, {
+        threadId: target.threadId,
+      });
+    },
   };
+  return { chat, refAtom, atom };
 }
 
 interface VoiceSessionStore {
   readonly active: {
     readonly ref: ScopedThreadRef;
     readonly title: string;
+    /** The new chat the call started in. It becomes the thread `ref` with its first message. */
+    readonly draftId: DraftId | null;
     readonly host: VoiceHost;
     readonly call: VoiceCall;
+    readonly unfollow: () => void;
   } | null;
   readonly state: VoiceCallState;
   /** Chats on screen with a voice button. Side chats sit beside the main one. */
@@ -272,32 +466,51 @@ export function takeVoiceLaunch() {
 }
 
 export function startVoice(
-  ref: ScopedThreadRef,
-  title: string,
+  target: VoiceTarget,
   host: VoiceHost,
   launch: VoiceLaunch | null = null,
 ) {
   endVoice();
   pendingLaunch = launch;
+  const { chat, refAtom, atom } = chatFor(target);
   const call = startVoiceCall({
-    chat: chatFor(ref, title),
+    chat,
     openMicrophone: async () => requestMicrophone(await chooseRecordingMicrophone()),
     openRelay: () => openRelay(host.environmentId, host.providerInstanceId),
     onState: (state) => {
       if (useVoiceSession.getState().active?.call === call) useVoiceSession.setState({ state });
     },
   });
-  useVoiceSession.setState({ active: { ref, title, host, call }, state: CONNECTING_CALL });
+  const ref = () => appAtomRegistry.get(refAtom);
+  // Follows a new chat into its thread, and keeps both atoms live for the whole call.
+  const follow = () =>
+    useVoiceSession.setState((session) => {
+      const { active } = session;
+      const { title } = chat.read();
+      if (active?.call !== call || (active.ref === ref() && active.title === title)) return session;
+      return { active: { ...active, ref: ref(), title } };
+    });
+  const unfollows = [
+    appAtomRegistry.subscribe(refAtom, follow),
+    appAtomRegistry.subscribe(atom, follow),
+  ];
+  const unfollow = () => unfollows.forEach((stop) => stop());
+  useVoiceSession.setState({
+    active: { ...target, ref: ref(), host, call, unfollow },
+    state: CONNECTING_CALL,
+  });
 }
 
 export function endVoice() {
-  useVoiceSession.getState().active?.call.end();
+  const { active } = useVoiceSession.getState();
+  active?.call.end();
+  active?.unfollow();
   useVoiceSession.setState({ active: null, state: CONNECTING_CALL });
 }
 
 export function retryVoice() {
   const { active } = useVoiceSession.getState();
-  if (active) startVoice(active.ref, active.title, active.host);
+  if (active) startVoice(active, active.host);
 }
 
 /** The agent's voice, not the microphone. */
