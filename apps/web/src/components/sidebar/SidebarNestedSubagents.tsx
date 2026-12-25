@@ -232,7 +232,7 @@ function ChildList({ nodes, ownerKey, parentRow, inSettled, onSetSettled }: Chil
   const sideChats = current.filter((node) => node.shell.lineage.sideChat === true).length;
   const settledRow = `${parentRow}:settled`;
   return (
-    <ul className="flex flex-col ps-4" aria-label={gt`Subagents and side chats`}>
+    <ul className="flex flex-col gap-0.5 ps-4 pt-0.5" aria-label={gt`Subagents and side chats`}>
       <ChildRows
         nodes={current}
         first={isChosen(ownerKey) ? PAGE : sideChats + VISIBLE}
@@ -256,7 +256,7 @@ function ChildList({ nodes, ownerKey, parentRow, inSettled, onSetSettled }: Chil
             <span>{gt`${{ count: settled.length }} settled`}</span>
           </button>
           {settledOpen ? (
-            <ul className="flex flex-col">
+            <ul className="flex flex-col gap-0.5 pt-0.5">
               <ChildRows
                 nodes={settled}
                 first={PAGE}
