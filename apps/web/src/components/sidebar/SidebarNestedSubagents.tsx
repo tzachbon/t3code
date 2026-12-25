@@ -24,9 +24,12 @@ import {
 import { useState } from "react";
 
 import { useLocalStorage, writeLocalStorageValue } from "~/hooks/useLocalStorage";
+import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
 import { cn } from "~/lib/utils";
+import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import { useChildThreadFamily } from "~/state/entities";
+import { useThreadPopout } from "~/threadPopoutStore";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { useUiStateStore } from "~/uiStateStore";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
@@ -309,6 +312,20 @@ function ChildRows(props: {
   );
 }
 
+/** Whether the thread is on screen: as the main chat, or in the tab open beside it. */
+function useIsThreadOnScreen(ref: ScopedThreadRef): boolean {
+  const route = useThreadRouteTarget();
+  const mainRef = route?.kind === "server" ? route.threadRef : null;
+  // A chat in its own window leaves no side conversation in this one.
+  const poppedOut = useThreadPopout(mainRef) !== undefined;
+  const besideMain = useRightPanelStore((state) => {
+    const surface = selectActiveRightPanelSurface(state.byThreadKey, mainRef);
+    return surface?.kind === "thread" && surface.threadId === ref.threadId;
+  });
+  if (mainRef?.environmentId !== ref.environmentId) return false;
+  return mainRef.threadId === ref.threadId || (besideMain && !poppedOut);
+}
+
 function ChildRow({
   node: { shell, children },
   parentRow,
@@ -326,6 +343,7 @@ function ChildRow({
   const ref = scopeThreadRef(shell.environmentId, shell.id);
   const key = scopedThreadKey(ref);
   const rowId = `agent:${key}`;
+  const onScreen = useIsThreadOnScreen(ref);
   const expanded = isOpen(key, children);
   const count = inSettled ? children.length : children.filter((child) => !child.settled).length;
   const sideChat = shell.lineage.sideChat === true;
@@ -358,9 +376,14 @@ function ChildRow({
           type="button"
           data-sidebar-row={rowId}
           data-sidebar-parent={parentRow}
+          aria-current={onScreen ? "true" : undefined}
           className={cn(
-            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-4 pe-2.5 text-left outline-none hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-4 pe-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             sideChat ? "h-7" : "h-6",
+            // The same mark as the open session's row.
+            onScreen
+              ? "bg-sidebar-row-active text-sidebar-foreground not-focus-visible:light:ring-1 not-focus-visible:light:ring-inset not-focus-visible:light:ring-sidebar-border/70 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+              : "hover:bg-sidebar-row-hover hover:text-foreground",
           )}
           onClick={() =>
             void navigate({

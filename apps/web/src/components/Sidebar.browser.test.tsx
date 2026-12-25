@@ -13,6 +13,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+import { useRightPanelStore } from "../rightPanelStore";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -2009,7 +2010,10 @@ describe("sidebar side chats", () => {
     vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([environmentId]));
     vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
     vi.mocked(useOrchestrationCommand).mockReturnValue(run);
-    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(environmentId, lead.id),
+    });
     vi.mocked(useChildThreadFamily).mockReturnValue(family);
     // The real read, so the menu opens only if it looks the family up the way the app does.
     const threadsAtom = vi
@@ -2042,6 +2046,28 @@ describe("sidebar side chats", () => {
         screen.container.querySelector(`[data-sidebar-row="agent:local:${name}"]`)!.parentElement!,
       );
     await expect.element(screen.getByText("one", { exact: true })).toBeVisible();
+
+    // The conversation open in the side panel is marked along with the session it belongs to.
+    const panels = useRightPanelStore.getState();
+    stack.defer(() => useRightPanelStore.setState(panels, true));
+    const leadRef = scopeThreadRef(environmentId, lead.id);
+    const marked = () =>
+      [...screen.container.querySelectorAll("[data-sidebar-row^='agent:'][aria-current]")].map(
+        (el) => el.querySelector(".truncate")!.textContent,
+      );
+    expect(marked(), "nothing is open").toEqual([]);
+    await act(() => panels.openThread(leadRef, ThreadId.make("one")));
+    expect(marked()).toEqual(["one"]);
+    expect(
+      getComputedStyle(row("one").element().querySelector("[aria-current]")!).backgroundColor,
+    ).not.toBe(
+      getComputedStyle(row("two").element().querySelector("[data-sidebar-row]")!).backgroundColor,
+    );
+    await act(() => panels.openThread(leadRef, ThreadId.make("agent")));
+    expect(marked(), "follows the tab").toEqual(["agent"]);
+    await act(() => panels.close(leadRef));
+    expect(marked(), "a closed panel shows nothing").toEqual([]);
+
     expect(
       row("agent").getByRole("button", { name: "Settle thread", exact: true }).query(),
       "a subagent settles by itself",
