@@ -3758,6 +3758,9 @@ export default function ChatView(props: ChatViewProps) {
   const startDraftByVoice = useStableCallback(async (prompt: string) => {
     const sendContext = composerRef.current?.getSendContext();
     if (!sendContext || !draftId) throw new Error("the message box is not ready");
+    // A typed first message is on its way, so this one would be dropped.
+    if (useComposerDraftStore.getState().getDraftSession(draftId)?.promotedTo)
+      throw new Error("the chat is still starting, ask again in a moment");
     await onSend(undefined, "auto", "foreground", undefined, {
       prompt,
       keepsDraft: true,
