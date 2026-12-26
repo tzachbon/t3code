@@ -122,8 +122,8 @@ function useAgentTrees() {
     isChosen: (key: string) => (trees.byKey[key] ?? trees.all) === true,
     setExpanded: (key: string, expanded: boolean) =>
       setTrees((current) => {
-        const { [key]: _, ...rest } = current.byKey;
-        const saved = Object.entries(rest).slice(1 - MAX_SAVED_AGENT_TREES);
+        const rest = Object.entries(current.byKey).filter(([other]) => other !== key);
+        const saved = rest.slice(1 - MAX_SAVED_AGENT_TREES);
         return { ...current, byKey: Object.fromEntries([...saved, [key, expanded]]) };
       }),
   };

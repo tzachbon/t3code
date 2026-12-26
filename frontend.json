@@ -1,0 +1,6 @@
+{
+  "title": "Agent Map",
+  "description": "See every session's side chats and nested subagents in the sidebar, and open workflow runs as a graph. The subagent list follows a design by @nathanclark.",
+  "slug": "agent-map",
+  "kind": "component"
+}
